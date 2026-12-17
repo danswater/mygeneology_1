@@ -1,0 +1,105 @@
+---
+topic: 'MyGeneology web app: record personal info, build family records, display a family tree'
+goal: Preserve family history and give everyone in the family easy access to it
+mode: partner
+created: 2026-12-17T11:52
+status: complete
+---
+
+- (direction by user) Web-based app for now; records personal information, creates family records, displays a family tree
+- (direction by user) Reference/inspiration: Gramps Web
+- (direction by user) Techniques chosen: Role Playing, Five Whys, Six Thinking Hats
+- (technique) started Role Playing
+- (idea by coach) Voice-first story capture: a grandchild records the elder on a phone, and the audio attaches to the person it is about
+- (idea by coach) Per-story privacy: the teller decides who can see each story (e.g., hide a sensitive story from one branch)
+- (idea by user) Lola identifies people by tracing the chain aloud ('Peter's father is Richard, brother of Ben; they're my nephews; their dad is my first cousin'): capture relationships the way elders narrate them, as a chain of links
+- (insight by user) Family kinship terms differ from technical ones: Lola calls her first cousin's sons 'nephews' (technically first cousins once removed)
+- (idea by coach) 'How are we related?' button: shows the path between any two people and names it in both family terms (nephew/Tito/Lola) and technical terms (first cousin once removed)
+- (idea by coach) Narrative entry: type or say a sentence like 'Richard is Ben's brother' and the app proposes the links for you to confirm
+- (idea by user) Peter's curiosity starts from one person: how many siblings Lola has, her parents' names, where they lived, birth dates, whether they're alive: a person profile that answers these at a glance
+- (idea by user) Core person facts: name, parents, siblings, residence, date of birth, living/deceased status
+- (insight by coach) Peter's questions are things Lola knows but no one has written down: gaps in the record are prompts for elders to answer
+- (idea by coach) 'Ask Lola' button on any blank field: Peter's question goes to the person most likely to know, and their answer fills the record
+- (idea by coach) Profile card answers Peter's questions in plain sentences ('Lola has 6 siblings, 2 still living. Her parents were... from Batangas') rather than as a form
+- (idea by coach) Map of where the family lived, generation by generation
+- (idea by user) Shareable fill-in page: Tita Marie sends one link and each relative fills in their own personal info or shares family history
+- (idea by user) Fallback: the admin (Tita Marie) can enter any relative's info manually
+- (insight by user) Crowdsourcing from relatives is the main data-entry path; the admin's manual entry is the backup
+- (idea by coach) Personal invite links: each link is tied to a spot in the tree ('You're invited as Peter, son of Richard'), so a submission lands in the right place without the admin wiring it
+- (idea by coach) Review queue: relatives' submissions arrive as suggestions; the admin approves, merges, or fixes them, which stops duplicates and contradictions
+- (idea by coach) No account needed to contribute: open the link, fill in the form, done; an account is only needed to browse the private tree
+- (idea by user) Minimal form: ask only the fields essential to the family history and to drawing the tree; long forms drive reluctant relatives away
+- (insight by user) Friction comes from the number of fields, not only from privacy: each field should be justified by the tree or the history
+- (idea by coach) Three-field start: name, parents, birth year; everything else is optional and offered later ('add more?')
+- (idea by coach) Say why on each field ('Birth year places you in the right generation'); a field the app can't justify gets cut
+- (idea by coach) Living people show less by default (e.g., birth year only, no exact date or address); full details only for the deceased or with consent
+- (idea by user) Photos of each ancestor on their profile
+- (idea by user) An unbroken line: from any person, trace all the way up to the earliest recorded generation
+- (insight by user) The real long-term risk is the record breaking: a missing link or a dead app/server, not missing features
+- (idea by coach) Built to outlive itself: one-click export to GEDCOM plus photos as a portable archive any future tool can read
+- (idea by coach) Gap highlighter: shows where a line breaks ('Carmen's parents unknown') and sends that gap to whoever might know
+- (idea by coach) Succession: more than one admin, plus a named heir for the family archive so it survives Tita Marie
+- (idea by coach) 'Walk up the line' view: one tap per generation, from Maya straight up to the oldest ancestor, face by face
+- (technique) finished Role Playing (Lola, Peter, Tita Marie, Tito Ben, Maya); started Five Whys
+- (insight by user) Why 1: the people who know the history share it only verbally and in fragments, so it dies with them
+- (insight by user) Why 2: nobody asks them, and writing it down feels tedious
+- (insight by user) Why 3: distance: Peter lives abroad, Lola lives on an island with unreliable connectivity, so the question never reaches her
+- (idea by coach) Low-bandwidth / offline-first capture: works on a weak connection, records offline, and uploads when the signal returns
+- (idea by coach) Local helper on the island: a nearby relative gets Peter's queued questions and records Lola's answers in person
+- (insight by user) Why 4: family calls happen but are just chit-chat, with no structure and no recording, so they never become history
+- (insight by user) Why 5 (root cause): nobody knows what questions to ask, so calls stay chit-chat and the history dies with the elders
+- (decision) Candidate core job for MyGeneology: tell the family what to ask, and capture the answer
+- (idea by coach) Questions generated from gaps in the tree: a missing field becomes a ready-made question ('Lola, what were your mother's parents' names?')
+- (idea by coach) Sunday Question: one prompt a week sent to the family to bring up on the next call, with a one-tap way to save the answer
+- (idea by user) Photo-prompted storytelling: show Lola an old photo and she tells its history, which gets captured onto the photo
+- (insight by user) Photos unlock memory better than questions: the elder talks about what she sees instead of answering a quiz
+- (idea by coach) Tap-to-tag faces: as Lola names each face in the photo, it links to that person's profile, so tagging grows the tree
+- (idea by coach) Scan the album: relatives photograph old prints with their phone; the app crops and straightens them and queues them for 'Who's this?'
+- (technique) finished Five Whys; started Six Thinking Hats (White hat: facts)
+- (insight by user) Fact: possibly thousands of relatives, and growing
+- (insight by user) Fact: the user is generation 4 of a family now in generation 6
+- (insight by user) Fact: relatives are spread across the world
+- (insight by user) Fact: photos exist for some of generations 2, 3 and 4; generation 1 apparently has none
+- (insight by coach) Implication: at thousands of people, a single full tree is unreadable; navigation must be centred on one person
+- (insight by coach) Implication: data entry must be distributed (no single admin can enter thousands), which confirms the invite-link + review-queue direction
+- (insight by coach) Implication: generation 1 has no photos and probably no living witness, so it is the most at-risk part of the record
+- (question) Open: who in the family still knows generations 1-2, and how old are they?
+- (insight by user) Red hat: picturing the whole family using it feels happy, proud and good
+- (idea by coach) Design for pride: a 'Our family' moment showing the reach of the clan (6 generations, X relatives, Y countries) on a world map
+- (idea by coach) Reunion mode: a shared view for family reunions, projected on a screen, where people find themselves in the tree
+- (insight by user) Yellow hat: future generations can access their family history anytime, from anywhere in the world
+- (idea by coach) Reconnecting: relatives abroad find cousins in their own country or city ('3 relatives live near you')
+- (idea by coach) Medical family history (opt-in, private): known hereditary conditions per line, useful to descendants' doctors
+- (insight by user) Black hat: personal information could leak if bad actors get access
+- (insight by coach) Risk: a family tree is an identity-theft kit: mother's maiden name, birth date and birthplace are common bank security answers
+- (insight by coach) Risk: one invited relative can screenshot or forward everything; family-only access does not mean private
+- (idea by coach) Privacy rule: living people show name, photo and relationships only; exact birth dates, birthplaces and addresses stay hidden unless the person allows it
+- (idea by coach) Invite-only family space, no public pages, with each viewer's access traceable to the person who invited them
+- (insight by coach) Risks proposed by coach and endorsed by user: branches disputing parentage; wrong information spreading; app abandoned within ~10 years
+- (idea by coach) Disputes: record both versions with who claimed each ('per Tita Marie' vs 'per Tito Ben') instead of forcing one truth
+- (idea by coach) Wrong info: every fact carries its source (who said it, a photo, a document) and a confidence level
+- (idea by coach) Abandonment: open data format, regular automatic GEDCOM+photos export to the family's own storage, low hosting cost
+- (idea by user) AI conversation with a digital version of an ancestor, grounded in their real stories, photos, letters, voice recordings and historical context
+- (insight by coach) Tension: an AI ancestor can invent words the person never said, which conflicts with the 'every fact has a source' safeguard
+- (idea by coach) Grounded ancestor chat: answers only from recorded material, plays Lola's actual voice clip where one exists, cites the source, and says 'I never told anyone that; ask Tito Ben' when there is nothing
+- (idea by coach) Consent while alive: elders choose whether they may become an AI ancestor, and record a 'message to my great-grandchildren' as its seed
+- (question) Open: is the AI ancestor a v1 feature or a later layer once enough stories are captured?
+- (decision by user) AI ancestor is a later layer, added once enough stories are collected; not v1
+- (idea by user) Family calendar reminding everyone of birthdays and reunions
+- (idea by coach) Birthday reminder doubles as a capture prompt: 'It's Lola's 83rd birthday; call her and ask about her wedding day'
+- (idea by coach) Death anniversaries / remembrance days for ancestors, with their photo and one story
+- (idea by coach) Birthday reminders respect the living-privacy rule: show the day without revealing the full date of birth
+- (insight by coach) The calendar is the habit that brings people back: a reason to open the app every week, not once a year
+- (decision by user) v1 scope: (1) person profiles, (2) shareable fill-in link, (3) family tree display
+- (insight by coach) Gap: the v1 three record and display history but don't address the Five Whys root cause (nobody knows what to ask); gap-generated questions on the fill-in link could close it cheaply
+- (technique) finished Six Thinking Hats; batch complete
+- (technique) started Converge: MoSCoW
+- (decision by user) MUST (v1): M1 person profile; M2 shareable fill-in link (no account, 3 required fields: name, parents, birth year); M3 review queue + admin manual entry; M4 person-centred tree view + walk up the line; M5 privacy basics (invite-only, living people minimal); M6 GEDCOM export; M7 gap questions on the fill-in link
+- (decision by user) SHOULD: source on every fact; personal invite links tied to a tree spot; 'How are we related?' path finder; multiple admins
+- (decision by user) COULD (later layers): voice story capture; photo storytelling + face tagging; album scan; family calendar + remembrance days; Sunday Question; family map + 'Our family' stats; reunion mode; relatives near you; disputed versions; sentence entry; offline capture
+- (decision by user) WON'T this time: AI ancestor; medical history; per-story privacy; archive heir
+- (decision by user) Final v1 scope locked: M1-M7 as Must (gap questions promoted from Should)
+- (insight by coach) Synthesis: MyGeneology is not a tree viewer but a question engine for a scattered family; the tree's blank spots generate the questions, relatives answer through a link, the admin approves, and the tree grows
+- (insight by coach) Synthesis: Tito Ben's minimal form, the living-person privacy rule and the identity-theft risk are one principle: collect and show only what the tree and history need
+- (insight by coach) Synthesis: Maya's unbroken line, GEDCOM export and the gap highlighter are one promise: the record survives and shows its own holes
+- (insight by coach) Synthesis: everything captured in v1 with a source becomes trustworthy material for the later layers (photo stories, calendar prompts, grounded AI ancestor)

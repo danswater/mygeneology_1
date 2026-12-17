@@ -1,0 +1,35 @@
+# Epics of MyGeneology v1, verbatim from the PRD epic map. Table order is build order.
+
+[[epic]]
+id = 1
+slug = "epic-family-record"
+title = "Family record"
+description = "The admin adds relatives and their relationships, and invites family members, who open the profiles."
+covers = ["CAP-1", "CAP-2", "CAP-3", "CAP-8"]
+okrs = ["OKR-1", "OKR-4", "OKR-5"]
+
+[[epic]]
+id = 2
+slug = "epic-family-tree"
+title = "Family tree"
+description = "A relative opens the shared tree centred on any person and walks up the line."
+covers = ["CAP-4", "CAP-8"]
+okrs = ["OKR-4", "OKR-5"]
+after = [{ epic = 1, needs = "people and relationships, access and privacy rules, and activity analytics" }]
+
+[[epic]]
+id = 3
+slug = "epic-contribute-by-link"
+title = "Contribute by link"
+description = "A relative answers a short form with gap questions, and the admin approves the answer into the tree."
+covers = ["CAP-5", "CAP-6"]
+okrs = ["OKR-1", "OKR-2", "OKR-3"]
+after = [{ epic = 1, needs = "people, invitations and activity analytics" }, { epic = 2, needs = "the tree, where the approved answer shows" }]
+
+[[epic]]
+id = 4
+slug = "epic-family-archive-export"
+title = "Family archive export"
+description = "The admin downloads the record as GEDCOM."
+covers = ["CAP-7"]
+after = [{ epic = 1, needs = "people and relationships" }]

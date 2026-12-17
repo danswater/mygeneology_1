@@ -1,0 +1,12 @@
+# System files
+.DS_Store
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Real family data never goes in the repository
+*.ged
+*.gedcom
