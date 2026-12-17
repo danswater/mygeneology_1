@@ -88,8 +88,9 @@ Counter-metric: the share of submitted answers the admin rejects or corrects sta
 - Decision: 2026-12-17 — (OQ-3, in part) The owner builds v1 in this project with AI agents.
 - Decision: 2026-12-17 — (OQ-3, settled) v1 has no deadline.
 - Decision: 2026-12-17 — The GEDCOM file carries full birth dates and addresses of living people. Only the admin downloads it.
-- Assumption: Activity analytics is part of v1, and its page belongs to E01.
-- Assumption: A person whose living status is unknown is treated as living.
-- Assumption: The PRD's shared nouns and their states are correct.
-- Assumption: The PRD's contribution journey (UJ-2) is correct.
-- Assumption: E03 owns the 20% counter-metric because it owns the review queue.
+- Decision: 2026-12-17 — Activity analytics is part of v1, and its page belongs to E01.
+- Decision: 2026-12-17 — A person whose living status is unknown is treated as living.
+- Decision: 2026-12-17 — The PRD's shared nouns and their states are correct.
+- Decision: 2026-12-17 — The PRD's contribution journey (UJ-2) is correct.
+- Decision: 2026-12-17 — E03 owns the 20% counter-metric because it owns the review queue.
+- Decision: 2026-12-17 — The split is the PRD epic map verbatim, built in the order E01, E02, E03, E04.
