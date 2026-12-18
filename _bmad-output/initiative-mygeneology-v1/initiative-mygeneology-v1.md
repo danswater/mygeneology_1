@@ -27,10 +27,10 @@ Read three months after the first fill-in link goes out.
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Children |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| OKR-1 | Tree growth: people approved into the tree | 0 | 40 | 80 | 150 | Count of approved people | E01, E03 |
+| OKR-1 | Tree growth: people approved into the tree | 0 | 40 | 80 | 150 | Count of approved people, admin entries included | E01, E03 |
 | OKR-2 | Form completion: opened fill-in links that end in a submitted answer | None | 30% | 50% | 70% | Submissions divided by link opens | E03 |
 | OKR-3 | New knowledge: gap questions answered and approved | 0 | 5 | 15 | 30 | Count of approved gap answers | E03 |
-| OKR-4 | Relatives coming back: relatives with access who open the tree or a profile in month three | None | 20% | 40% | 60% | Active relatives divided by relatives with access | E01, E02 |
+| OKR-4 | Relatives coming back: relatives with access who open the tree or a profile in month three | None | 20% | 40% | 60% | Active relatives divided by relatives with access, both excluding the admin | E01, E02 |
 | OKR-5 | Load time: time for a profile or the tree to appear on a phone, for 75% of opens | None | 4 s | 2.5 s | 1.5 s | Load times recorded by the activity analytics | E01, E02 |
 
 Counter-metric: the share of submitted answers the admin rejects or corrects stays at or below 20%.
@@ -50,13 +50,13 @@ Counter-metric: the share of submitted answers the admin rejects or corrects sta
 
 ## Invariants
 
-- **INV-1 — Living-person privacy:** IF a person is living, THEN MyGeneology shall show relatives only the birth year in place of the full birth date.
+- **INV-1 — Living-person privacy:** IF a person is living, THEN MyGeneology shall show relatives other than that person only the birth year in place of the full birth date.
 - **INV-2 — Invite-only access:** IF a visitor has no invited access, THEN MyGeneology shall show no person's record to that visitor.
 - **INV-3 — Approval before the tree:** IF the admin has not approved a submission, THEN MyGeneology shall keep that submission out of the tree.
 - **INV-4 — Load floor:** Every profile and tree view shall meet the Passable band of load time (OKR-5).
 - **INV-5 — No information overload:** The tree view shall open with one person and that person's parents, spouse, siblings and children only.
 - **INV-6 — Link gives no access:** IF a relative has only a fill-in link, THEN MyGeneology shall show no tree or profile to that relative.
-- **INV-7 — Address privacy:** MyGeneology shall show relatives only the city or country of any person's address, living or deceased.
+- **INV-7 — Address privacy:** MyGeneology shall show relatives only the city or country of another person's address, living or deceased.
 - **INV-8 — Gap question privacy:** IF a person is living, THEN MyGeneology shall not name that person in a gap question.
 
 ## Done when
@@ -95,4 +95,5 @@ Counter-metric: the share of submitted answers the admin rejects or corrects sta
 - Decision: 2026-12-17 — The PRD's shared nouns and their states are correct.
 - Decision: 2026-12-17 — The PRD's contribution journey (UJ-2) is correct.
 - Decision: 2026-12-17 — E03 owns the 20% counter-metric because it owns the review queue.
+- Decision: 2026-12-18 — (supersedes the unknown-status line above) Unknown living status counts as living unless the birth year is more than 110 years ago; a relative sees their own record in full. From the E01 epic PRD, owner confirmed.
 - Decision: 2026-12-17 — The split is the PRD epic map verbatim, built in the order E01, E02, E03, E04.

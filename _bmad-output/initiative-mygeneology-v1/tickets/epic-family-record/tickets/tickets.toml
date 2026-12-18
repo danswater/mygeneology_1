@@ -1,0 +1,79 @@
+# Stories of the Family record epic, verbatim from the epic PRD's chunky story slice map. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Tita Marie starts the record"
+description = "The admin signs in first and adds, edits and checks people, with partial dates and photos. A person sets up the Supabase project and the admin email address first."
+verify = "The admin email signs in and becomes the admin; any other email is turned away; the admin adds Lola born \"about 1941\" with a photo and sees her profile."
+covers = ["E01-REQ-01", "E01-REQ-02", "E01-REQ-09", "E01-REQ-10", "E01-REQ-11", "E01-REQ-12", "E01-REQ-13", "E01-REQ-14", "E01-REQ-15", "E01-REQ-32"]
+okrs = ["OKR-1"]
+invariants = ["INV-2"]
+context = ["_bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/prd-epic-family-record/prd-epic-family-record.md", "_bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md"]
+references = ["prd — _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/prd-epic-family-record/prd-epic-family-record.md#journeys-and-flows (E01-UJ-1)", "architecture — _bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md (AD-1, AD-2, AD-5, AD-7, AD-12, AD-13)"]
+after = []
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Family links on the profile"
+description = "The admin links parents and spouses; every profile lists close family, each name opening a profile."
+verify = "The admin links Richard to a former and a current wife and to a parent as biological child; Richard's profile lists each with its type, and each name opens that profile; a link making someone their own ancestor is refused."
+covers = ["E01-REQ-16", "E01-REQ-17", "E01-REQ-18", "E01-REQ-19", "E01-REQ-20", "E01-REQ-21"]
+okrs = ["OKR-1"]
+context = ["_bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/prd-epic-family-record/prd-epic-family-record.md", "_bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md"]
+references = ["prd — _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/prd-epic-family-record/prd-epic-family-record.md#journeys-and-flows (E01-UJ-1)", "architecture — _bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md (AD-4)"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Peter is invited and sees his family safely"
+description = "An invited relative signs in, lands on his own profile and sees others shaped by privacy. A person sets up the Gmail sender for sign-in emails."
+verify = "Peter, invited from his profile, signs in by emailed link and sees his own full birth date; Lola (living) shows \"born 1941\" and only her city; an uninvited email gets the same reply and no email."
+covers = ["E01-REQ-03", "E01-REQ-04", "E01-REQ-05", "E01-REQ-06", "E01-REQ-07", "E01-REQ-26", "E01-REQ-27", "E01-REQ-28", "E01-REQ-29", "E01-REQ-30", "E01-REQ-31"]
+okrs = ["OKR-4", "OKR-5"]
+invariants = ["INV-1", "INV-2", "INV-4", "INV-7"]
+context = ["_bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/prd-epic-family-record/prd-epic-family-record.md", "_bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md"]
+references = ["prd — _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/prd-epic-family-record/prd-epic-family-record.md#journeys-and-flows (E01-UJ-2)", "prd — _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/prd-epic-family-record/prd-epic-family-record.md#rules-edge-cases-and-failure-modes", "architecture — _bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md (AD-2, AD-3, AD-7, AD-12)"]
+after = [2]
+hitl = true
+risk = "high"
+refine = true
+unknown = "E01-OQ-1: has Winston updated AD-3 with the 110-year rule and the own-record exception?"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Find anyone, fix anything"
+description = "Viewers search by name; the admin hides, restores and removes access."
+verify = "Peter searches \"Lola\" and opens her profile; the admin deletes a duplicate Richard, who disappears everywhere, then restores him; a removed relative's next visit shows nothing."
+covers = ["E01-REQ-08", "E01-REQ-22", "E01-REQ-23", "E01-REQ-24", "E01-REQ-25", "E01-REQ-40", "E01-REQ-41", "E01-REQ-42"]
+context = ["_bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/prd-epic-family-record/prd-epic-family-record.md", "_bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md"]
+references = ["prd — _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/prd-epic-family-record/prd-epic-family-record.md#journeys-and-flows (E01-UJ-2, E01-UJ-3)", "architecture — _bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md (AD-2, AD-3)"]
+after = [3]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Is the family using it?"
+description = "The admin reads tree growth, relatives coming back and load time on the analytics page. The live site goes up with its nightly backup, and a person measures phone load time on cold starts."
+verify = "On the live site, after a relative opens two profiles on a phone, the admin's analytics page shows the people count, active relatives and the 75% load time; a relative gets no analytics page."
+covers = ["E01-REQ-33", "E01-REQ-34", "E01-REQ-35", "E01-REQ-36", "E01-REQ-37", "E01-REQ-38", "E01-REQ-39"]
+okrs = ["OKR-1", "OKR-4", "OKR-5"]
+invariants = ["INV-4"]
+context = ["_bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/prd-epic-family-record/prd-epic-family-record.md", "_bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md"]
+references = ["prd — _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/prd-epic-family-record/prd-epic-family-record.md#instrumentation", "architecture — _bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md (AD-9, AD-11, AD-14)"]
+after = [4]
+hitl = true
+risk = "medium"
+refine = true
