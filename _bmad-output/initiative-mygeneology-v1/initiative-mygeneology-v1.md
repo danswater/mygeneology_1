@@ -7,6 +7,7 @@ sources:
   - _bmad-output/initiative-mygeneology-v1/brainstorm-mygeneology-web-app/ideas.md
 companions:
   - _bmad-output/initiative-mygeneology-v1/prd-mygeneology/prd-mygeneology.md
+  - _bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md
 risk: high
 ---
 
@@ -80,6 +81,7 @@ Counter-metric: the share of submitted answers the admin rejects or corrects sta
 
 - prd — _bmad-output/initiative-mygeneology-v1/prd-mygeneology/prd-mygeneology.md, sections Shared nouns and seams, Journeys, Epic map, Deferred decisions and risks
 - brainstorm — _bmad-output/initiative-mygeneology-v1/brainstorm-mygeneology-web-app/ideas.md
+- arch-spine — _bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md, decisions AD-1 to AD-14, Consistency conventions, Stack, Contract index, Explicitly deferred decisions
 
 ## Notes
 
