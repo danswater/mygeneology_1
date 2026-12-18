@@ -5,7 +5,7 @@ label: "Initiative PRD"
 version: 1.5.0
 status: final
 created: "2026-12-17"
-updated: "2026-12-17"
+updated: "2026-12-18"
 sources:
   - ../brainstorm-mygeneology-web-app/ideas.md
 ---
@@ -51,10 +51,10 @@ Success means any relative can open the family tree, know their own history and 
 
 | ID | Measure | Today | Passable | Good | Excellent | How measured | Epics |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **OKR-1 — Tree growth** | People approved into the tree | 0 | 40 | 80 | 150 | Count of approved people | E01, E03 |
+| **OKR-1 — Tree growth** | People approved into the tree | 0 | 40 | 80 | 150 | Count of approved people, admin entries included | E01, E03 |
 | **OKR-2 — Form completion** | Opened fill-in links that end in a submitted answer | None | 30% | 50% | 70% | Submissions divided by link opens | E03 |
 | **OKR-3 — New knowledge** | Gap questions answered and approved | 0 | 5 | 15 | 30 | Count of approved gap answers | E03 |
-| **OKR-4 — Relatives coming back** | Relatives with access who open the tree or a profile in month three | None | 20% | 40% | 60% | Active relatives divided by relatives with access | E01, E02 |
+| **OKR-4 — Relatives coming back** | Relatives with access who open the tree or a profile in month three | None | 20% | 40% | 60% | Active relatives divided by relatives with access, both excluding the admin | E01, E02 |
 | **OKR-5 — Load time** | Time for a profile or the tree to appear on a phone, for 75% of opens | None | 4 s | 2.5 s | 1.5 s | Load times recorded by the activity analytics | E01, E02 |
 
 **Counter-metric:** The share of submitted answers the admin rejects or corrects stays at or below 20%. It keeps tree growth (OKR-1) honest.
@@ -69,6 +69,7 @@ Success means any relative can open the family tree, know their own history and 
 - Review queue, plus manual entry by the admin
 - Person-centred tree view, with a walk up the line; any relative's tree opens from their profile
 - Privacy basics: invite-only; limited details for living people
+- Search people by name
 - GEDCOM export, built last; it can follow the first 30 links if the launch must come sooner
 - Gap questions on the fill-in link
 - Activity analytics, so the owner can see whether the family is using the app
@@ -88,13 +89,13 @@ Success means any relative can open the family tree, know their own history and 
 
 ## Invariants
 
-- **INV-1 — Living-person privacy:** IF a person is living, THEN MyGeneology shall show relatives only the birth year in place of the full birth date.
+- **INV-1 — Living-person privacy:** IF a person is living, THEN MyGeneology shall show relatives other than that person only the birth year in place of the full birth date.
 - **INV-2 — Invite-only access:** IF a visitor has no invited access, THEN MyGeneology shall show no person's record to that visitor.
 - **INV-3 — Approval before the tree:** IF the admin has not approved a submission, THEN MyGeneology shall keep that submission out of the tree.
 - **INV-4 — Load floor:** Every profile and tree view shall meet the Passable band of load time (OKR-5).
 - **INV-5 — No information overload:** The tree view shall open with one person and that person's parents, spouse, siblings and children only.
 - **INV-6 — Link gives no access:** IF a relative has only a fill-in link, THEN MyGeneology shall show no tree or profile to that relative.
-- **INV-7 — Address privacy:** MyGeneology shall show relatives only the city or country of any person's address, living or deceased.
+- **INV-7 — Address privacy:** MyGeneology shall show relatives only the city or country of another person's address, living or deceased.
 - **INV-8 — Gap question privacy:** IF a person is living, THEN MyGeneology shall not name that person in a gap question.
 
 The admin sees full details for everyone. After a person has died, relatives see that person's full details except the full address.
@@ -168,7 +169,7 @@ Saved for this epic:
 
 - Profile fields: first name, last name, middle name, nickname, date of birth, died date if dead, photo (optional), address
 - The activity analytics page sits here
-- A person whose living status is unknown is treated as living
+- A person whose living status is unknown is treated as living, unless born more than 110 years ago
 
 ### E02: Family tree
 
@@ -223,6 +224,6 @@ Saved for this epic:
 Drafted by John and not individually confirmed by the owner.
 
 - **Scope, E01:** Activity analytics is part of v1, and its page belongs to E01.
-- **E01:** A person whose living status is unknown is treated as living.
+- **E01:** A person whose living status is unknown is treated as living, unless born more than 110 years ago.
 - **Shared nouns:** The table and its states.
 - **UJ-2:** The contribution journey, drafted from the brainstorm.
