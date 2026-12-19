@@ -169,3 +169,4 @@ Verbatim from the epic PRD's chunky story slice map and its 100% REQ coverage ma
 - Decision: 2026-12-20 — S5 adds a backup restore test with the real age key (AD-11, AD-21), since S5 ships the live site and its backup.
 - Decision: 2026-12-20 — E01-OQ-4 settled: invited relatives who have not yet signed in count as relatives with access for OKR-4 (owner; confirms the AD-22 assumption).
 - Decision: 2026-12-20 — E01-OQ-5 settled: the admin can invite only from a living person's profile, as the UX design shows (owner). The epic PRD's E01-REQ-04 does not say so yet; John adds it on his next PRD update.
+- Decision: 2026-12-20 — (owner) A missing or invalid field returns `invalid_field`, HTTP 422, with `details.field`; S1 adds it to the API description and every later story reuses it.
