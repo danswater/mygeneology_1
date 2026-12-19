@@ -1,0 +1,252 @@
+openapi: 3.1.0
+info:
+  title: MyGeneology API — Family record (E01)
+  version: 0.1.0
+  description: >
+    Seed for api/openapi.yaml (AD-13). Story S1 copies this file there; from then on
+    api/openapi.yaml wins. Called only by the web service (AD-12). Fields a viewer may
+    not see are absent, never null (AD-3).
+security:
+  - supabaseSession: []
+paths:
+  /sign-in-requests:
+    post:
+      summary: Ask for an emailed sign-in link (E01-REQ-01, E01-REQ-03; AD-15)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [email], properties: { email: { type: string, format: email } } }
+      responses:
+        '202': { description: Same reply for every address }
+  /me:
+    get:
+      summary: The current viewer (E01-REQ-02, E01-REQ-07; AD-16)
+      responses:
+        '200': { description: Viewer, content: { application/json: { schema: { $ref: '#/components/schemas/Viewer' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /me/person:
+    put:
+      summary: Link the admin to her own person record
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [personId], properties: { personId: { type: string, format: uuid } } } } } }
+      responses:
+        '204': { description: Linked }
+        '404': { $ref: '#/components/responses/Error' }
+  /people:
+    get:
+      summary: Search shown people by name (E01-REQ-40 to E01-REQ-42)
+      parameters:
+        - { name: name, in: query, required: true, schema: { type: string, minLength: 2 } }
+      responses:
+        '200': { description: Up to 20 matches, content: { application/json: { schema: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/SearchResult' } } } } }
+    post:
+      summary: Add a person (admin; E01-REQ-09 to E01-REQ-13; AD-17)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PersonInput' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Person' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /people/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      summary: A person shaped for the viewer (AD-3; E01-REQ-20, E01-REQ-26 to E01-REQ-31)
+      responses:
+        '200': { description: Person, content: { application/json: { schema: { $ref: '#/components/schemas/Person' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      summary: Change a person (admin; E01-REQ-15)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PersonInput' } } } }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Person' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /people/{id}/photo:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put:
+      summary: Upload a photo, max 20 MB, JPEG, PNG or HEIC (admin; E01-REQ-14; AD-18)
+      requestBody: { required: true, content: { multipart/form-data: { schema: { type: object, required: [file], properties: { file: { type: string, format: binary } } } } } }
+      responses:
+        '200': { description: Stored, content: { application/json: { schema: { $ref: '#/components/schemas/Photo' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Remove the photo (admin)
+      responses: { '204': { description: Removed } }
+  /people/{id}/invitation:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put:
+      summary: Invite or re-invite a living person (admin; E01-REQ-04 to E01-REQ-06; AD-15)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string, format: email } } } } } }
+      responses:
+        '200': { description: Invitation sent, content: { application/json: { schema: { $ref: '#/components/schemas/Access' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+  /people/{id}/access:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      summary: Access state for one person (admin)
+      responses: { '200': { description: Access, content: { application/json: { schema: { $ref: '#/components/schemas/Access' } } } } }
+    delete:
+      summary: Remove a relative's access (admin; E01-REQ-08; AD-16)
+      responses: { '204': { description: Removed } }
+  /people/{id}/hide:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      summary: Hide a person and end their access (admin; E01-REQ-22, E01-REQ-23; AD-19)
+      responses: { '204': { description: Hidden } }
+  /people/{id}/restore:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      summary: Restore a hidden person; access stays removed (admin; E01-REQ-24, E01-REQ-25)
+      responses: { '204': { description: Restored } }
+  /hidden-people:
+    get:
+      summary: Hidden people (admin)
+      responses: { '200': { description: List, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/HiddenPerson' } } } } } }
+  /parent-links:
+    post:
+      summary: Link parent and child (admin; E01-REQ-16, E01-REQ-18, E01-REQ-19; AD-4, AD-17)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [parentId, childId, kind], properties: { parentId: { type: string, format: uuid }, childId: { type: string, format: uuid }, kind: { $ref: '#/components/schemas/ParentKind' }, acknowledgeWarnings: { type: boolean, default: false } } } } } }
+      responses:
+        '201': { description: Linked, content: { application/json: { schema: { $ref: '#/components/schemas/Link' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /parent-links/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch:
+      summary: Change the parent kind (admin)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [kind], properties: { kind: { $ref: '#/components/schemas/ParentKind' } } } } } }
+      responses: { '200': { description: Updated } }
+    delete:
+      summary: Remove a parent link (admin)
+      responses: { '204': { description: Removed } }
+  /spouse-links:
+    post:
+      summary: Link spouses (admin; E01-REQ-17)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [personId, spouseId, status], properties: { personId: { type: string, format: uuid }, spouseId: { type: string, format: uuid }, status: { $ref: '#/components/schemas/SpouseStatus' } } } } } }
+      responses: { '201': { description: Linked, content: { application/json: { schema: { $ref: '#/components/schemas/Link' } } } } }
+  /spouse-links/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch:
+      summary: Change current or former (admin)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [status], properties: { status: { $ref: '#/components/schemas/SpouseStatus' } } } } } }
+      responses: { '200': { description: Updated } }
+    delete:
+      summary: Remove a spouse link (admin)
+      responses: { '204': { description: Removed } }
+  /events/appeared:
+    post:
+      summary: Report profile load time (E01-REQ-37; AD-20)
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [surface, personId, durationMs, device], properties: { surface: { type: string, enum: [profile] }, personId: { type: string, format: uuid }, durationMs: { type: integer, minimum: 0 }, device: { type: string, enum: [phone, other] } } } } } }
+      responses: { '202': { description: Recorded } }
+  /activity:
+    get:
+      summary: This month's measures (admin; E01-REQ-33 to E01-REQ-38; AD-22)
+      responses:
+        '200': { description: Measures, content: { application/json: { schema: { $ref: '#/components/schemas/Activity' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    supabaseSession: { type: http, scheme: bearer, description: Supabase access token passed on by the web service (AD-12) }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Error:
+      description: >
+        Error codes: not_found, possible_duplicate, young_parent, own_ancestor, death_before_birth,
+        photo_refused, email_in_use, email_not_sent, database_unavailable.
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: object, required: [code, message], properties: { code: { type: string }, message: { type: string }, details: { type: object } } }
+    PartialDate:
+      type: object
+      required: [year, about]
+      description: AD-5. Month needs a year; day needs a month.
+      properties: { year: { type: integer }, month: { type: integer, minimum: 1, maximum: 12 }, day: { type: integer, minimum: 1, maximum: 31 }, about: { type: boolean } }
+    Sex: { type: string, enum: [male, female, unknown] }
+    LivingStatus: { type: string, enum: [living, deceased, unknown] }
+    ParentKind: { type: string, enum: [biological, adoptive, step] }
+    SpouseStatus: { type: string, enum: [current, former] }
+    Address:
+      type: object
+      description: line appears only for the admin and for a relative's own record (INV-7)
+      properties: { line: { type: string }, city: { type: string }, country: { type: string } }
+    Photo:
+      type: object
+      description: Signed links, valid 1 hour (AD-18)
+      properties: { large: { type: string, format: uri }, thumb: { type: string, format: uri } }
+    Kin:
+      type: object
+      required: [id, displayName, sex, relation, kind]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string, description: Nickname, else first name }
+        sex: { $ref: '#/components/schemas/Sex' }
+        relation: { type: string, enum: [parent, spouse, sibling, child] }
+        kind: { type: string, enum: [biological, adoptive, step, current, former] }
+        photo: { $ref: '#/components/schemas/Photo' }
+    Person:
+      type: object
+      required: [id, firstName, sex, family]
+      description: Shaped for the viewer (AD-3). Absent fields are withheld or empty.
+      properties:
+        id: { type: string, format: uuid }
+        firstName: { type: string }
+        middleName: { type: string }
+        lastName: { type: string }
+        nickname: { type: string }
+        sex: { $ref: '#/components/schemas/Sex' }
+        birth: { $ref: '#/components/schemas/PartialDate' }
+        death: { $ref: '#/components/schemas/PartialDate' }
+        livingStatus: { $ref: '#/components/schemas/LivingStatus', description: Admin only }
+        effectiveLiving: { type: boolean, description: After the 110-year rule }
+        address: { $ref: '#/components/schemas/Address' }
+        photo: { $ref: '#/components/schemas/Photo' }
+        isViewer: { type: boolean, description: True on a relative's own record }
+        family: { type: array, items: { $ref: '#/components/schemas/Kin' } }
+    PersonInput:
+      type: object
+      required: [firstName]
+      properties:
+        firstName: { type: string, minLength: 1 }
+        middleName: { type: string }
+        lastName: { type: string }
+        nickname: { type: string }
+        sex: { $ref: '#/components/schemas/Sex' }
+        birth: { $ref: '#/components/schemas/PartialDate' }
+        death: { $ref: '#/components/schemas/PartialDate' }
+        livingStatus: { $ref: '#/components/schemas/LivingStatus' }
+        address: { $ref: '#/components/schemas/Address' }
+        acknowledgeWarnings: { type: boolean, default: false }
+    SearchResult:
+      type: object
+      required: [id, name]
+      properties: { id: { type: string, format: uuid }, name: { type: string }, nickname: { type: string }, birthYear: { type: integer }, photo: { $ref: '#/components/schemas/Photo' } }
+    HiddenPerson:
+      type: object
+      properties: { id: { type: string, format: uuid }, name: { type: string }, birthYear: { type: integer }, hiddenAt: { type: string, format: date-time } }
+    Access:
+      type: object
+      required: [status]
+      properties: { status: { type: string, enum: [none, invited, active, removed] }, email: { type: string }, invitedAt: { type: string, format: date-time }, lastOpenedAt: { type: string, format: date-time } }
+    Link:
+      type: object
+      properties: { id: { type: string, format: uuid } }
+    Viewer:
+      type: object
+      required: [role]
+      properties: { role: { type: string, enum: [admin, relative] }, personId: { type: string, format: uuid } }
+    Activity:
+      type: object
+      required: [month, peopleCount, relativesWithAccess, relativesCameBack, phoneAppearP75Ms]
+      properties:
+        month: { type: string, example: '2026-12' }
+        peopleCount: { type: integer, description: OKR-1 }
+        relativesWithAccess: { type: integer }
+        relativesCameBack: { type: integer, description: OKR-4 numerator }
+        phoneAppearP75Ms: { type: integer, description: OKR-5 }

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyGeneology — Family record, key screens v3 (chosen: calm, indigo, follows phone dark mode)</title>
+<style>
+/* Governs: EXPERIENCE.md (draft) Information Architecture, Key Flows, State Patterns; DESIGN.md (draft) tokens.
+   Prototype only — the spines win on conflict. Invented test family (Tita Marie, Peter, Lola, Lolo Ando, Richard). */
+:root{
+  --surface:#F7F7F8; --card:#FFFFFF; --ink:#16171A; --muted:#5C5F66; --line:#E4E5E9; --hover:#EFEFF2;
+  --primary:#4A55C9; --primary-ink:#FFFFFF; --primary-soft:#EEEFFB; --cover:#EDEEF1;
+  --danger:#C42B1C; --danger-soft:#FCEDEB; --warn:#8A5A00; --warn-soft:#FFF5DE;
+  --r-sm:8px; --r-md:10px; --r-full:9999px;
+  --fs-body:17px; --fs-small:15px; --fs-name:24px; --fs-title:13px;
+}
+[data-theme="teal"]{--primary:#0D7A6F;--primary-soft:#E4F2F0}
+[data-theme="ink"]{--primary:#16171A;--primary-soft:#EDEDEF}
+[data-mode="dark"]{--surface:#0F1012;--card:#17181B;--ink:#EDEEF0;--muted:#9A9DA6;--line:#2A2C31;--hover:#202227;--cover:#1D1F23;--primary-soft:#23264A;--danger-soft:#3A1B18;--danger:#FF8A7A;--warn-soft:#3A2E12;--warn:#F2C46B}
+[data-mode="dark"][data-theme="teal"]{--primary:#2BB3A3;--primary-soft:#13302C}
+[data-mode="dark"][data-theme="ink"]{--primary:#EDEEF0;--primary-ink:#16171A;--primary-soft:#26282D}
+[data-mode="dark"]:not([data-theme="teal"]):not([data-theme="ink"]){--primary:#8C95F0;--primary-ink:#16171A}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.01em;background:#2B2A28;color:var(--ink);font-size:var(--fs-body);line-height:1.45}
+.bar{position:sticky;top:0;z-index:20;background:#1E1D1B;color:#EEE;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:13px}
+.bar b{color:#fff;margin-right:4px}
+.bar select,.bar button{font:inherit;background:#333;color:#fff;border:1px solid #555;border-radius:6px;padding:5px 8px}
+.bar button[aria-pressed="true"]{background:#fff;color:#111}
+.stage{display:flex;justify-content:center;padding:24px 12px 60px}
+.phone{width:390px;max-width:100%;height:780px;background:var(--surface);border-radius:28px;overflow:hidden;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.5);display:flex;flex-direction:column}
+.top{background:var(--card);display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.word{font-weight:650;font-size:19px;color:var(--ink);letter-spacing:-.4px;flex:1;display:flex;align-items:center;gap:8px}.word:before{content:"";width:18px;height:18px;border-radius:5px;background:var(--primary)}
+.icon-btn{width:44px;height:44px;border-radius:var(--r-sm);background:transparent;border:1px solid var(--line);display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+.scroll{flex:1;overflow-y:auto}
+.tabs{display:flex;background:var(--card);border-top:1px solid var(--line)}
+.tab{flex:1;min-height:56px;border:0;background:none;font:inherit;font-size:12px;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+.tab[aria-current="page"]{color:var(--primary);font-weight:700;box-shadow:inset 0 3px 0 var(--primary)}
+.tab[disabled]{opacity:.45;cursor:default}
+.card{background:var(--card);margin:10px 12px;padding:16px;border:1px solid var(--line);border-radius:var(--r-md)}
+.cover{height:96px;background:var(--cover);border-bottom:1px solid var(--line)}
+.head{background:var(--card);padding:0 16px 16px;text-align:left;border-bottom:1px solid var(--line)}
+.avatar{width:96px;height:96px;border-radius:var(--r-full);border:4px solid var(--card);margin:-48px 0 10px;display:grid;place-items:center;font-size:40px;font-weight:700;color:#fff;overflow:hidden}
+.name{font-size:var(--fs-name);font-weight:650;letter-spacing:-.02em;margin:0;line-height:1.2}
+.nick{color:var(--muted);margin:2px 0 0}
+.badge{display:inline-flex;font-size:13px;font-weight:550;padding:2px 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--muted);margin-top:8px}
+.actions{display:flex;gap:8px;margin-top:14px}
+.btn{flex:1;min-height:44px;border-radius:var(--r-sm);border:1px solid transparent;font:inherit;font-weight:600;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.btn.primary{background:var(--primary);color:var(--primary-ink)}
+.btn.soft{background:var(--card);color:var(--ink);border-color:var(--line)}
+.btn[disabled]{opacity:.5;cursor:default}
+.btn.danger{background:var(--danger-soft);color:var(--danger)}
+h2{font-size:var(--fs-title);margin:0 0 10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.center h2{font-size:19px;text-transform:none;letter-spacing:-.01em}
+.about{list-style:none;margin:0;padding:0}
+.about li{display:flex;gap:12px;align-items:flex-start;padding:8px 0}
+.about svg{flex:none;margin-top:3px;color:var(--muted)}
+.about small{display:block;color:var(--muted);font-size:var(--fs-small)}
+.lock{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center;margin-top:6px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.kin{border:0;background:none;padding:0;text-align:left;font:inherit;cursor:pointer}
+.kin .ph{aspect-ratio:1;border-radius:var(--r-md);border:1px solid var(--line);display:grid;place-items:center;color:#fff;font-weight:700;font-size:26px}
+.kin b{display:block;font-size:15px;margin-top:4px;line-height:1.25}
+.kin span{display:block;font-size:13px;color:var(--muted)}
+.group{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:14px 0 8px}
+.search{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:0 14px;min-height:44px;flex:1}
+.search input{border:0;background:none;color:var(--ink);font:inherit;flex:1;outline:none;min-width:0}
+.row{display:flex;gap:12px;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);cursor:pointer;min-height:64px}
+.row .mini{width:48px;height:48px;border-radius:var(--r-full);display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
+.row small{display:block;color:var(--muted);font-size:var(--fs-small)}
+.field{margin-bottom:14px}
+.field label{display:block;font-weight:700;font-size:15px;margin-bottom:4px}
+.field input,.field select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 10px;font:inherit;background:var(--card);color:var(--ink)}
+.field .hint{font-size:13px;color:var(--muted);margin-top:4px}
+.date3{display:grid;grid-template-columns:1.2fr 1fr .8fr;gap:6px}
+.check{display:flex;gap:8px;align-items:center;min-height:44px}
+.alert{border-radius:var(--r-sm);padding:12px;font-size:15px;margin-bottom:12px}
+.alert.err{background:var(--danger-soft);color:var(--danger)}
+.alert.warn{background:var(--warn-soft);color:var(--warn)}
+.alert.ok{background:var(--primary-soft);color:var(--primary)}
+.field.bad input{border-color:var(--danger);border-width:2px}
+.stat{display:flex;gap:12px;justify-content:space-between;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line)}
+.stat b{font-size:28px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat small{display:block;color:var(--muted);font-size:13px}
+.meter{height:8px;border-radius:9999px;background:var(--line);margin-top:6px;position:relative}
+.meter i{position:absolute;left:0;top:0;bottom:0;border-radius:9999px;background:var(--primary)}
+.center{padding:48px 24px;text-align:center;color:var(--muted)}
+.center h2{color:var(--ink)}
+.skel{background:linear-gradient(90deg,#e8e5df,#f3f1ec,#e8e5df);background-size:200% 100%;animation:sh 1.2s infinite;border-radius:8px}
+@keyframes sh{to{background-position:-200% 0}}
+.sheet{position:absolute;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;z-index:30}
+.sheet>div{background:var(--card);width:100%;border-radius:16px 16px 0 0;padding:16px}
+.menu-item{display:flex;gap:12px;align-items:center;min-height:52px;width:100%;border:0;background:none;font:inherit;text-align:left;cursor:pointer;border-radius:8px;padding:0 8px}
+.menu-item{color:var(--ink)}.menu-item:hover{background:var(--hover)}
+:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.note{max-width:390px;margin:0 auto;color:#bbb;font-size:13px;padding:0 12px}
+</style>
+</head>
+<body>
+<div class="bar" role="toolbar" aria-label="Prototype controls">
+  <span><b>Mode</b> <button data-mode="auto" aria-pressed="true">Phone setting</button><button data-mode="light" aria-pressed="false">Light</button><button data-mode="dark" aria-pressed="false">Dark</button></span>
+  <span><b>Viewer</b>
+    <button data-v="relative" aria-pressed="true">Peter (relative)</button>
+    <button data-v="admin" aria-pressed="false">Tita Marie (admin)</button></span>
+  <span><b>Screen</b> <select id="screen"></select></span>
+  <span><b>State</b> <select id="state">
+    <option value="ok">Populated</option><option value="loading">Loading</option><option value="empty">Empty / no match</option><option value="error">Error</option></select></span>
+</div>
+<div class="stage"><div class="phone" id="phone" aria-live="polite"></div></div>
+<p class="note">v3, chosen — Facebook habits, Linear restraint (hairlines, one accent, quiet type, dark mode), kept at 17px text and 44px targets for older relatives. round photo over a cover band, an About list, a family photo grid, search on top, tabs at the bottom. Living people show birth year and city only; your own profile and the dead show full dates; addresses never show past the city for anyone but yourself.</p>
+
+<script>
+const ic={
+ cake:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21h16M5 21v-8h14v8M12 13V9M12 6a1.5 1.5 0 0 0 0-3"/></svg>',
+ pin:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
+ dove:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M6 9h12"/></svg>',
+ lock:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+ search:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>',
+ me:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
+ tree:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M12 7.5V12M6 16.5V12h12v4.5"/></svg>',
+ menu:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
+ plus:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
+ mail:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+ edit:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+ eye:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+ chart:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+ out:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg>',
+ cloud:'<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9zM4 4l16 16"/></svg>'
+};
+const P={
+ peter:{first:"Peter",last:"Santos",nick:"Pete",living:true,birth:{y:1998,m:"July",d:14},city:"Melbourne, Australia",street:"12 Rose St, Fitzroy VIC 3065",color:"#2F6F8F",fam:{Parents:["richard","ana"],Siblings:["mia"]}},
+ lola:{first:"Remedios",mid:"Cruz",last:"Reyes",nick:"Lola Medy",living:true,birth:{y:1941,about:true},city:"Tagbilaran, Philippines",street:"Purok 3, Dao District",color:"#8B5E3C",fam:{Parents:["ando","pacing"],Spouses:["tomas"],Children:["ben","marie"]}},
+ ando:{first:"Fernando",last:"Cruz",nick:"Lolo Ando",living:false,birth:{y:1915,m:"March",d:12},death:{y:1988,m:"June",d:3},city:"Loay, Philippines",street:"Poblacion Norte",color:"#555",fam:{Spouses:["pacing"],Children:["lola"]}},
+ richard:{first:"Richard",last:"Santos",living:true,birth:{y:1969,m:"February",d:2},city:"Melbourne, Australia",color:"#4F7D3A",fam:{Spouses:["ana","grace"],Children:["peter","mia"]}},
+ ana:{first:"Ana",last:"Santos",living:true,birth:{y:1971},color:"#9A4D6B"}, mia:{first:"Mia",last:"Santos",living:true,birth:{y:2003},color:"#7A6A2F"},
+ pacing:{first:"Pacita",last:"Cruz",nick:"Lola Pacing",living:false,birth:{y:1919,about:true},color:"#6B6B6B"}, tomas:{first:"Tomas",last:"Reyes",living:false,birth:{y:1938},color:"#3E5C76"},
+ ben:{first:"Benjamin",last:"Reyes",nick:"Tito Ben",living:true,birth:{y:1966},color:"#2F5D50"}, marie:{first:"Maria",last:"Reyes",nick:"Tita Marie",living:true,birth:{y:1964},color:"#7D3C3C"},
+ grace:{first:"Grace",last:"Lim",living:true,color:"#5A4E8C"}
+};
+const rel={richard:"Father",ana:"Mother · former wife",mia:"Sister",ando:"Father",pacing:"Mother",tomas:"Husband",ben:"Son",marie:"Daughter",lola:"Daughter",peter:"Son",grace:"Wife",pacing2:"Wife"};
+const kinLabel=(of,id)=>{ if(of==="richard"&&id==="ana")return"Former wife"; if(of==="richard"&&id==="grace")return"Wife"; if(of==="peter"&&id==="ana")return"Mother"; if(of==="ando"&&id==="pacing")return"Wife"; if(of==="ando"&&id==="lola")return"Daughter"; if(of==="richard"&&id==="mia")return"Daughter"; if(of==="marie")return {lola:"Mother",tomas:"Father",ben:"Brother"}[id]||""; return rel[id]||""};
+let S={mode:"auto",th:"indigo",v:"relative",screen:"profile",pid:"lola",state:"ok",sheet:false,q:"Lola"};
+const screens=[["signin","Sign in (email)"],["signin-sent","Sign in · check your email"],["signin-link","Sign in · link page"],["profile:peter","Profile · own (Peter)"],["profile:lola","Profile · living (Lola)"],["profile:ando","Profile · deceased (Lolo Ando)"],["search","Search"],["add","Add / edit person (admin)"],["invite","Invite from profile (admin)"],["hidden","Hidden people (admin)"],["analytics","Activity (admin)"],["offline","Offline page"],["notfound","Not found / no access"]];
+const sel=document.getElementById("screen");screens.forEach(([v,l])=>sel.add(new Option(l,v)));sel.value="profile:lola";
+const initials=p=>(p.first[0]+(p.last||" ")[0]).toUpperCase();
+const full=p=>[p.first,p.mid,p.last].filter(Boolean).join(" ");
+const fmt=(d)=>!d?"":(d.about?"about ":"")+(d.d?d.d+" ":"")+(d.m?d.m+" ":"")+d.y;
+const own=id=>S.v==="relative"&&id==="peter";
+function about(id){const p=P[id],adm=S.v==="admin",me=own(id),out=[];let note="";
+ if(p.birth){ if(p.living&&!adm&&!me){out.push([ic.cake,"Born "+(p.birth.about?"about ":"")+p.birth.y,""]);note="Full birth date is private while living"} else out.push([ic.cake,"Born "+fmt(p.birth),""]);}
+ if(p.death)out.push([ic.dove,"Died "+fmt(p.death),""]);
+ if(p.city){ if(adm||me)out.push([ic.pin,(p.living?"Lives in ":"Lived in ")+p.city,p.street||""]); else out.push([ic.pin,(p.living?"Lives in ":"Lived in ")+p.city,""]); }
+ return `<ul class="about">${out.map(([i,a,b])=>`<li>${i}<div>${a}${b?`<small>${b}</small>`:""}</div></li>`).join("")}</ul>${note?`<div class="lock">${ic.lock} ${note}</div>`:""}`}
+function profile(id){const p=P[id],adm=S.v==="admin";
+ if(S.state==="loading")return `<div class="cover"></div><div class="head"><div class="avatar skel" style="border-color:#fff"></div><div class="skel" style="height:26px;width:60%;margin:0 auto 8px"></div><div class="skel" style="height:18px;width:35%;margin:0 auto"></div></div><div class="card"><div class="skel" style="height:18px;width:70%;margin-bottom:12px"></div><div class="skel" style="height:18px;width:55%"></div></div><div class="card"><div class="grid">${"<div class='skel' style='aspect-ratio:1'></div>".repeat(3)}</div></div>`;
+ const fam=p.fam||{}; const groups=S.state==="empty"?{}:fam;
+ const famHtml=Object.keys(groups).length?Object.entries(groups).map(([g,ids])=>`<div class="group">${g}</div><div class="grid">${ids.map(k=>`<button class="kin" data-open="${k}"><div class="ph" style="background:${P[k].color}">${initials(P[k])}</div><b>${P[k].nick||P[k].first}</b><span>${kinLabel(id,k)}</span></button>`).join("")}</div>`).join(""):`<p style="color:var(--muted);margin:0">${adm?"No family linked yet. Add a parent, spouse or child to place "+p.first+" in the family.":"No family recorded yet."}</p>${adm?`<div class="actions"><button class="btn soft">${ic.plus} Link family</button></div>`:""}`;
+ const status=adm&&p.living&&!p.death?`<span class="badge">Living</span>`:(!p.living?`<span class="badge" style="background:#ECEAE6;color:#4a4742">Deceased</span>`:"");
+ const err=S.state==="error"&&adm?`<div class="card" style="margin:8px 0 0"><div class="alert err" role="alert">We couldn't send Peter's invitation email. <b>Try again</b> — the email address is saved.</div></div>`:"";
+ return `<div class="cover"></div><div class="head"><div class="avatar" style="background:${p.color}">${initials(p)}</div><h1 class="name">${full(p)}</h1>${p.nick?`<p class="nick">"${p.nick}"</p>`:""}${status}${own(id)?`<div><span class="badge">This is you</span></div>`:""}
+ ${adm?`<div class="actions"><button class="btn primary" data-go="add">${ic.edit} Edit</button>${p.living?`<button class="btn soft" data-go="invite">${ic.mail} Invite</button>`:""}</div>`:`<div class="actions"><button class="btn primary" disabled title="Comes with the Family tree epic">${ic.tree} See ${p.first}'s tree</button></div>`}</div>
+ ${err}<div class="card"><h2>About</h2>${about(id)}</div><div class="card"><h2>Family</h2>${famHtml}</div>${adm?`<div class="card"><button class="btn danger" style="width:100%">Hide ${p.first} from the family record</button><p class="lock" style="justify-content:center">Hidden people can be restored from Menu › Hidden people</p></div>`:""}`}
+function search(){const q=S.state==="empty"?"Lolo Pepe":S.q;
+ const res=S.state==="empty"?[]:["lola","pacing"];
+ const body=S.state==="loading"?Array(3).fill(`<div class="row"><div class="mini skel"></div><div style="flex:1"><div class="skel" style="height:16px;width:60%;margin-bottom:6px"></div><div class="skel" style="height:14px;width:30%"></div></div></div>`).join(""):
+  res.length?`<p style="padding:8px 16px 4px;color:var(--muted);font-size:14px;margin:0">${res.length} people match "${q}"</p>`+res.map(k=>`<div class="row" data-open="${k}"><div class="mini" style="background:${P[k].color}">${initials(P[k])}</div><div><b>${full(P[k])}</b>${P[k].nick?` · ${P[k].nick}`:""}<small>Born ${P[k].birth.about?"about ":""}${P[k].birth.y}</small></div></div>`).join(""):
+  `<div class="center"><h2>Nobody matches "${q}"</h2><p>Try a first name, last name or nickname, like "Ando" or "Reyes".</p></div>`;
+ return `<div style="background:var(--card);padding:10px 12px;display:flex;gap:8px"><label class="search">${ic.search}<input aria-label="Search people by name" value="${q}"></label></div>${body}`}
+function add(){const e=S.state==="error";
+ return `<div class="card"><h2>Edit person</h2>
+ ${e?`<div class="alert err" role="alert">The death date is before the birth date. Check both dates.</div>`:""}
+ ${S.state==="empty"?`<div class="alert warn" role="status"><b>Possible duplicate:</b> Richard Santos, born 1969, is already in the family record. <u>Open his profile</u> or keep adding.</div>`:""}
+ <div class="field"><label>Photo <span style="font-weight:400;color:var(--muted)">(optional)</span></label><button class="btn soft" style="width:100%">Choose a photo</button><div class="hint">JPEG, PNG or HEIC, up to 20 MB</div></div>
+ <div class="field"><label for="f1">First name</label><input id="f1" value="Remedios"></div>
+ <div class="field"><label for="f2">Middle name</label><input id="f2" value="Cruz"></div>
+ <div class="field"><label for="f3">Last name</label><input id="f3" value="Reyes"></div>
+ <div class="field"><label for="f4">Nickname</label><input id="f4" value="Lola Medy"><div class="hint">What the family calls her, like "Lola Medy"</div></div>
+ <div class="field"><label for="sx">Sex</label><select id="sx"><option>Female</option><option>Male</option><option>Unknown</option></select><div class="hint">Used for family labels like Mother or Son.</div></div>
+ <div class="field"><label>Birth date</label><div class="date3"><input aria-label="Birth year" value="1941" inputmode="numeric"><select aria-label="Birth month"><option>Month?</option><option>January</option></select><input aria-label="Birth day" placeholder="Day?" inputmode="numeric"></div><label class="check"><input type="checkbox" checked> About — the year is a guess</label><div class="hint">Only the year is needed. Add month and day if you know them.</div></div>
+ <div class="field"><label for="ls">Living?</label><select id="ls"><option>Living</option><option>Deceased</option><option>Not sure</option></select><div class="hint">"Not sure" counts as living unless born more than 110 years ago.</div></div>
+ <div class="field ${e?"bad":""}"><label>Death date</label><div class="date3"><input aria-label="Death year" value="${e?"1938":""}" placeholder="Year" inputmode="numeric"><select aria-label="Death month"><option>Month?</option></select><input aria-label="Death day" placeholder="Day?"></div></div>
+ <div class="field"><label for="ad">Address</label><input id="ad" value="Purok 3, Dao District"><input aria-label="City" value="Tagbilaran" style="margin-top:6px"><input aria-label="Country" value="Philippines" style="margin-top:6px"><div class="hint">Relatives see only the city and country.</div></div>
+ <div class="actions"><button class="btn soft">Cancel</button><button class="btn primary">Save</button></div></div>`}
+function invite(){const e=S.state==="error";
+ return `<div class="card"><h2>Invite Peter Santos</h2><p style="color:var(--muted);margin-top:0">Peter gets an email with a sign-in link. He'll land on his own profile.</p>
+ ${e?`<div class="alert err" role="alert">Grace Lim already uses this email address. Each relative needs their own.</div>`:""}
+ <div class="field ${e?"bad":""}"><label for="em">Peter's email</label><input id="em" type="email" value="${e?"grace.lim@example.com":"peter.santos@example.com"}"></div>
+ <div class="actions"><button class="btn soft" data-go="profile:peter">Cancel</button><button class="btn primary">${ic.mail} Send invitation</button></div>
+ ${S.state==="empty"?`<div class="alert ok" style="margin-top:12px" role="status">Invitation sent to peter.santos@example.com.</div>`:""}</div>
+ <div class="card"><h2>Access</h2><p style="margin:0 0 10px;color:var(--muted)">Peter can sign in. Last opened MyGeneology 3 days ago.</p><button class="btn danger" style="width:100%">Remove Peter's access</button></div>`}
+function hidden(){const list=S.state==="empty"?[]:["richard"];
+ return `<div class="card"><h2>Hidden people</h2><p style="color:var(--muted);margin-top:0">Hidden people and their family links don't show to anyone but you.</p></div>`+(list.length?list.map(k=>`<div class="row"><div class="mini" style="background:#999">${initials(P[k])}</div><div style="flex:1"><b>${full(P[k])}</b><small>Born ${P[k].birth.y} · hidden 11 Dec 2026</small></div><button class="btn soft" style="flex:none;padding:0 14px">Restore</button></div>`).join("")+`<p class="lock" style="padding:8px 16px">${ic.lock} A restored relative needs a new invitation to sign in.</p>`:`<div class="center"><h2>Nobody is hidden</h2><p>When you hide a person, they appear here so you can restore them.</p></div>`)}
+function analytics(){ if(S.v!=="admin")return notfound();
+ if(S.state==="empty")return `<div class="card"><h2>Activity · December 2026</h2></div><div class="center"><h2>No activity yet</h2><p>Numbers appear once relatives start opening profiles.</p></div>`;
+ return `<div class="card"><h2>Activity · December 2026</h2>
+ <div class="stat"><div>People in the family record<small>Goal for March: 40 · good: 80</small></div><b>27</b></div><div class="meter"><i style="width:34%"></i></div>
+ <div class="stat"><div>Relatives who came back this month<small>9 of 31 relatives with access · goal 20%</small></div><b>29%</b></div><div class="meter"><i style="width:29%"></i></div>
+ <div class="stat"><div>Phone load time, 3 in 4 opens<small>Must stay under 4 s · good: 2.5 s</small></div><b>2.8 s</b></div><div class="meter"><i style="width:70%"></i></div>
+ <p class="lock" style="margin-top:12px">${ic.lock} Only you see this page. Counts leave out you and hidden people.</p></div>`}
+function signin(step){
+ const logo=`<div style="text-align:center;padding:56px 24px 8px"><div class="word" style="font-size:34px">MyGeneology</div><p style="color:var(--muted)">The ${"Reyes"} family record</p></div>`;
+ if(step==="sent")return logo+`<div class="card" style="margin:16px"><h2>Check your email</h2><p>If this address is invited, a sign-in link is on its way. It can take a minute.</p><p class="lock">Not there? Check spam, or ask Tita Marie for an invitation.</p></div>`;
+ if(step==="link")return logo+`<div class="card" style="margin:16px;text-align:center"><h2>Welcome back</h2><p>Tap the button to finish signing in on this phone.</p><button class="btn primary" style="width:100%" data-go="profile:peter">Sign in</button></div>`;
+ return logo+`<div class="card" style="margin:16px"><div class="field"><label for="se">Your email</label><input id="se" type="email" placeholder="you@example.com"></div><button class="btn primary" style="width:100%" data-go="signin-sent">Email me a sign-in link</button><p class="lock" style="justify-content:center">Only invited family can sign in.</p></div>`}
+function offline(){return `<div class="center" style="padding-top:140px">${ic.cloud}<h2>MyGeneology is resting</h2><p>The family record can't be reached right now. Try again in a few minutes.</p><button class="btn primary" style="max-width:200px;margin:16px auto 0">Try again</button></div>`}
+function notfound(){return `<div class="center" style="padding-top:140px"><h2>This page isn't available</h2><p>It may have moved, or you may not have access to it.</p><button class="btn soft" style="max-width:220px;margin:16px auto 0" data-go="profile:peter">Go to my profile</button></div>`}
+function sheet(){const adm=S.v==="admin";return `<div class="sheet" data-close><div role="dialog" aria-label="Menu">
+ ${adm?`<button class="menu-item" data-go="add">${ic.plus} Add a person</button><button class="menu-item" data-go="hidden">${ic.eye} Hidden people</button><button class="menu-item" data-go="analytics">${ic.chart} Activity</button>`:""}
+ <button class="menu-item" data-go="signin">${ic.out} Sign out</button></div></div>`}
+function render(){document.documentElement.dataset.theme=S.th;document.documentElement.dataset.mode=S.mode==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):S.mode;
+ const ph=document.getElementById("phone"),sc=S.screen;let body,chrome=true,tab="";
+ if(sc.startsWith("signin")){chrome=false;body=signin(sc.split("-")[1])}
+ else if(sc==="offline"){chrome=false;body=offline()}
+ else if(sc==="profile"){body=profile(S.pid);tab=own(S.pid)?"me":""}
+ else if(sc==="search"){body=search();tab="search"}
+ else if(sc==="add")body=add(); else if(sc==="invite")body=invite(); else if(sc==="hidden")body=hidden(); else if(sc==="analytics")body=analytics(); else body=notfound();
+ ph.innerHTML=chrome?`<div class="top"><div class="word">MyGeneology</div><button class="icon-btn" aria-label="Search" data-go="search">${ic.search}</button></div><div class="scroll">${body}</div>
+ <nav class="tabs" aria-label="Main"><button class="tab" data-go="${S.v==="admin"?"profile:marie":"profile:peter"}" ${tab==="me"?'aria-current="page"':""}>${ic.me}Me</button><button class="tab" data-go="search" ${tab==="search"?'aria-current="page"':""}>${ic.search}Search</button><button class="tab" disabled title="Comes with the Family tree epic">${ic.tree}Tree</button><button class="tab" data-menu>${ic.menu}Menu</button></nav>${S.sheet?sheet():""}`:`<div class="scroll">${body}</div>`;
+}
+function go(v){S.sheet=false;if(v.startsWith("profile:")){S.screen="profile";S.pid=v.split(":")[1]}else S.screen=v;sel.value=v;render()}
+document.addEventListener("click",e=>{const t=e.target.closest("[data-mode],[data-th],[data-v],[data-go],[data-open],[data-menu],[data-close]");if(!t)return;
+ if(t.dataset.mode){S.mode=t.dataset.mode;document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b===t))}
+ else if(t.dataset.th){S.th=t.dataset.th;document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",b===t))}
+ else if(t.dataset.v){S.v=t.dataset.v;document.querySelectorAll("[data-v]").forEach(b=>b.setAttribute("aria-pressed",b===t))}
+ else if(t.dataset.go!==undefined){return go(t.dataset.go)}
+ else if(t.dataset.open){return go("profile:"+t.dataset.open)}
+ else if(t.dataset.menu!==undefined){S.sheet=true}
+ else if(t.hasAttribute("data-close")&&e.target===t){S.sheet=false}
+ render()});
+sel.onchange=()=>go(sel.value);document.getElementById("state").onchange=e=>{S.state=e.target.value;render()};
+P.marie.fam={Parents:["lola","tomas"],Siblings:["ben"]};P.marie.city="Tagbilaran, Philippines";P.marie.street="Purok 3, Dao District";
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render);
+render();
+</script>
+</body>
+</html>

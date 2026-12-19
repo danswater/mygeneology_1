@@ -2,10 +2,10 @@
 title: "MyGeneology v1 architecture"
 template: arch-spine
 label: "Architecture Spine"
-version: 1.0.0
+version: 1.1.0
 status: final
 created: "2026-12-17"
-updated: "2026-12-18"
+updated: "2026-12-19"
 sources:
   - ../initiative-mygeneology-v1.md
   - ../prd-mygeneology/prd-mygeneology.md
@@ -49,7 +49,7 @@ Expected size: about 30 relatives in the first month, and possibly thousands of 
 | Signal | Touches | Settled in |
 | --- | --- | --- |
 | Who is looking decides what is shown | E01, E02, E03, E04 | AD-2, AD-3 |
-| Living status, with unknown treated as living | E01, E02, E03 | AD-3 |
+| Living status, with the 110-year rule for unknown | E01, E02, E03 | AD-3 |
 | Relationships, including remarriage and parent type | E01, E02, E03, E04 | AD-4 |
 | Dates that are only partly known | E01, E02, E03, E04 | AD-5 |
 | An approved answer becomes part of the record | E01, E03 | AD-6 |
@@ -111,7 +111,10 @@ flowchart TD
 
 - **Binds:** all
 - **Prevents:** Each epic deciding separately what counts as private.
-- **Rule:** Every `record` read takes the viewer: admin, relative or link holder. Relatives receive a person without the withheld fields, not with hidden ones. Unknown living status counts as living. Photos stay in a private bucket and are served by short-lived links.
+- **Rule:** Every `record` read takes the viewer: admin, relative or link holder. Relatives receive a person without the withheld fields, not with hidden ones. Photos stay in a private bucket and are served by short-lived links.
+- **Rule:** `record` works out each person's effective living status in one function. Unknown status counts as living, unless the birth year is more than 110 years before the current year. Unknown status with no birth year counts as living.
+- **Rule:** WHEN a relative reads their own person record, `record` returns it in full.
+- **Rule:** `record` shapes every other read for a relative by the effective living status (INV-1, INV-7).
 
 ### AD-4 — Store two kinds of relationship and derive the rest
 
@@ -204,6 +207,7 @@ flowchart TD
 | Secrets | Environment variables only; never in the repository or the browser |
 | Secret storage | Google Secret Manager, within its free 6 secret versions; only the API service gets database and storage keys |
 | Test data | Invented families only |
+| Styling | StyleX only; the look's tokens live in one `web/app/tokens.stylex.ts`, copied from the Family record epic's DESIGN.md |
 
 ## Stack
 
@@ -223,7 +227,8 @@ Versions read from the npm, Go module and Go release lists on 2026-12-18.
 | TypeScript | 7.0.2 |
 | openapi-typescript, TypeScript types from the API description | 7.13.0 |
 | Supabase sign-in in the web service (`@supabase/ssr`, `@supabase/supabase-js`) | 0.12.7, 2.120.1 |
-| Tailwind CSS | 4.3.5 |
+| StyleX (`@stylexjs/stylex`, `@stylexjs/postcss-plugin`, `@stylexjs/babel-plugin`) | 0.19.2 |
+| PostCSS | 8.5.35 |
 | Vitest, web tests | 5.1.2 |
 | Playwright, end-to-end tests | 1.66.0 |
 
@@ -273,10 +278,10 @@ tests/                 privacy tests and end-to-end journeys
 
 | Contract | Status | Owning epic | Canonical path |
 | --- | --- | --- | --- |
-| API description: every call between web and API | To be written | E01; later epics add their calls | `api/openapi.yaml` |
-| `record` package: viewer-shaped people and relationships | To be written | E01 | `api/internal/record` |
-| `access` package: current viewer | To be written | E01 | `api/internal/access` |
-| `analytics` package: event names | To be written | E01 | `api/internal/analytics` |
+| API description: every call between web and API | Seeded by [E01's contract.yaml](../tickets/epic-family-record/arch-epic-family-record/contract.yaml); S1 copies it | E01; later epics add their calls | `api/openapi.yaml` |
+| `record` package: viewer-shaped people and relationships | Designed in [E01 tech design](../tickets/epic-family-record/arch-epic-family-record/arch-epic-family-record.md#story-seam-contracts) | E01 | `api/internal/record` |
+| `access` package: current viewer | Designed in [E01 tech design](../tickets/epic-family-record/arch-epic-family-record/arch-epic-family-record.md#invariants-and-decisions) (AD-16) | E01 | `api/internal/access` |
+| `analytics` package: event names | Designed in [E01 tech design](../tickets/epic-family-record/arch-epic-family-record/arch-epic-family-record.md#story-seam-contracts) | E01 | `api/internal/analytics` |
 
 ## Capability map
 
@@ -295,12 +300,12 @@ tests/                 privacy tests and end-to-end journeys
 
 | Deferred | Owner | Revisit when |
 | --- | --- | --- |
-| Tables, columns and photo sizes | E01 | E01 is refined |
+| Tables, columns and photo sizes | E01 | Settled 2026-12-19 in the [Family record tech design](../tickets/epic-family-record/arch-epic-family-record/arch-epic-family-record.md) |
 | How the tree is drawn | E02 | E02 is refined, with UX |
 | How gap questions are generated and worded | E03 | E03 is refined |
 | Matching a submission to an existing person | E03 | E03 is refined |
 | GEDCOM version, and how photos and partial dates map to it | E04 | E04 is refined |
-| Backup encryption key and bucket location | E01 | Before real family data is entered |
+| Backup encryption key and bucket location | E01 | Settled 2026-12-19 in the [Family record tech design](../tickets/epic-family-record/arch-epic-family-record/arch-epic-family-record.md) (AD-21) |
 | An always-running web instance, a paid option | Owner | When cold-start load time misses 4 s for 75% of phone opens |
 | A domain of the family's own, for the web address and emails | Owner | When Gmail emails land in spam, or hit Gmail's daily limit |
 

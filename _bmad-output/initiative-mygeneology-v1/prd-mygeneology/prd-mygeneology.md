@@ -5,7 +5,7 @@ label: "Initiative PRD"
 version: 1.5.0
 status: final
 created: "2026-12-17"
-updated: "2026-12-18"
+updated: "2026-12-20"
 sources:
   - ../brainstorm-mygeneology-web-app/ideas.md
 ---
@@ -63,7 +63,7 @@ Success means any relative can open the family tree, know their own history and 
 
 **In now**
 
-- Person profile: first name, middle name, last name, nickname, date of birth, date of death if deceased, photo (optional), address
+- Person profile: first name, middle name, last name, nickname, sex, date of birth, date of death if deceased, photo (optional), address
 - Shareable fill-in link: no account, three required fields (name, parents, birth year)
 - Relationships: spouse, including remarriage; parent marked biological, adoptive or step
 - Review queue, plus manual entry by the admin

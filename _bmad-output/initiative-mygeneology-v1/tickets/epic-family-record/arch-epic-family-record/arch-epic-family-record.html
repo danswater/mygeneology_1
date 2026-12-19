@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family record — epic technical design · MyGeneology</title>
+<style>
+:root{--surface:#F7F7F8;--card:#FFFFFF;--ink:#16171A;--muted:#5C5F66;--line:#E4E5E9;--cover:#EDEEF1;--primary:#4A55C9;--on-primary:#FFFFFF;--soft:#EEEFFB;--danger:#C42B1C;--danger-soft:#FCEDEB;--warn:#8A5A00;--warn-soft:#FFF5DE}
+@media (prefers-color-scheme:dark){:root{--surface:#0F1012;--card:#17181B;--ink:#EDEEF0;--muted:#9A9DA6;--line:#2A2C31;--cover:#1D1F23;--primary:#8C95F0;--on-primary:#16171A;--soft:#23264A;--danger:#FF8A7A;--danger-soft:#3A1B18;--warn:#F2C46B;--warn-soft:#3A2E12}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--surface);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.01em}
+a{color:var(--primary)}
+code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--cover);border-radius:5px;padding:1px 5px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 20px}
+header.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:16px;min-height:56px;overflow-x:auto}
+.mark{display:flex;align-items:center;gap:8px;font-weight:650;white-space:nowrap}.mark:before{content:"";width:18px;height:18px;border-radius:5px;background:var(--primary)}
+nav{display:flex;gap:2px;margin-left:auto}nav a{color:var(--muted);text-decoration:none;font-size:14px;white-space:nowrap;padding:6px 8px;border-radius:6px}nav a:hover{background:var(--card);color:var(--ink)}
+.hero{padding:56px 0 32px}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:40px;line-height:1.1;letter-spacing:-.03em;margin:8px 0 16px;max-width:820px}
+h2{font-size:28px;letter-spacing:-.02em;margin:0 0 8px}h3{font-size:18px;margin:0 0 6px}
+.lede{font-size:19px;color:var(--muted);max-width:760px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:28px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}.kpi b{display:block;font-size:30px;font-weight:650;letter-spacing:-.02em}.kpi span{color:var(--muted);font-size:14px}
+section{padding:48px 0;border-top:1px solid var(--line)}
+.sub{color:var(--muted);margin:0 0 24px;max-width:720px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.tablewrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}tr:last-child td{border-bottom:0}
+.req{display:inline-block;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 5px;margin:2px 2px 0 0;white-space:nowrap}
+.story{display:inline-block;font-size:12px;font-weight:600;color:var(--primary);background:var(--soft);border-radius:5px;padding:1px 6px;margin-right:3px}
+.ad{border:1px solid var(--line);background:var(--card);border-radius:10px;margin-bottom:10px}
+.ad summary{cursor:pointer;list-style:none;padding:14px 18px;display:flex;gap:12px;align-items:baseline;min-height:44px}
+.ad summary::-webkit-details-marker{display:none}
+.ad summary .id{font:600 13px ui-monospace,Menlo,monospace;color:var(--primary);flex:none;width:52px}
+.ad summary b{flex:1}.ad summary .bind{font-size:13px;color:var(--muted)}
+.ad[open] summary{border-bottom:1px solid var(--line)}
+.ad .body{padding:12px 18px 16px 82px;font-size:15px}
+.ad .body p{margin:4px 0}.ad .k{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.ad ul{margin:4px 0 0;padding-left:18px}
+.why{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:8px 12px;margin-top:8px}
+.rule{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:stretch}
+.rule .step{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:15px;position:relative}
+.rule .step b{display:block;margin-bottom:4px}
+.rule .out{border-color:var(--primary);background:var(--soft)}
+.note{border-left:3px solid var(--primary);padding:12px 16px;background:var(--card);border-radius:0 8px 8px 0}
+.warnbox{border-left:3px solid var(--warn);padding:12px 16px;background:var(--warn-soft);border-radius:0 8px 8px 0}
+svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+footer{padding:40px 0 64px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+@media (max-width:760px){.kpis{grid-template-columns:1fr 1fr}.grid2,.rule{grid-template-columns:1fr}h1{font-size:30px}.ad .body{padding-left:18px}.ad summary{flex-wrap:wrap}.ad summary .id{width:auto}}
+:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><span class="mark">MyGeneology</span>
+<nav aria-label="Sections"><a href="#privacy">Privacy rule</a><a href="#signin">Sign-in</a><a href="#api">API</a><a href="#data">Data</a><a href="#decisions">Decisions</a><a href="#stack">Stack</a><a href="#spine">Spine</a></nav></div></header>
+<main class="wrap">
+<div class="hero">
+  <div class="eyebrow">Family record · Epic technical design · Final · 19 Dec 2026</div>
+  <h1>How the family record is built so private details never reach the wrong phone.</h1>
+  <p class="lede">The contracts every Family record story shares — API calls, tables, sign-in, access, photos, measures and backups — on top of the MyGeneology architecture spine. Built by AI agents, story by story; this is what keeps them consistent.</p>
+  <div class="kpis"><div class="kpi"><b>17</b><span>API calls in contract.yaml</span></div><div class="kpi"><b>6</b><span>tables</span></div><div class="kpi"><b>8</b><span>decisions, AD-15 to AD-22</span></div><div class="kpi"><b>1</b><span>open question</span></div></div>
+</div>
+
+<section id="privacy">
+  <h2>The privacy rule, in one place</h2>
+  <p class="sub">Settles E01-OQ-1 by amending the spine's AD-3. The Go API's <code>record</code> package works out an <em>effective</em> living status in one function, then shapes the person. Withheld fields are left out of the reply, not hidden on screen.</p>
+  <div class="rule">
+    <div class="step"><b>1 · Status recorded?</b>Living or deceased: use it.</div>
+    <div class="step"><b>2 · Status "unknown"</b>Born more than 110 years before this year: counts as deceased. Otherwise, or no birth year: counts as living.</div>
+    <div class="step"><b>3 · Who is asking?</b>The admin gets everything. A relative reading their own record gets it in full.</div>
+    <div class="step out"><b>4 · Everyone else</b>Living: birth year only, city and country. Deceased: full dates, city and country.</div>
+  </div>
+  <p style="margin-top:10px"><span class="req">AD-3</span><span class="req">INV-1</span><span class="req">INV-7</span><span class="req">E01-REQ-26 to 30</span></p>
+</section>
+
+<section id="signin">
+  <h2>Sign-in and access</h2>
+  <p class="sub">Only the Go API decides who gets a sign-in link, and it re-checks access on every request (AD-15, AD-16).</p>
+  <div class="grid2">
+    <div class="card">
+      <h3>Sign-in</h3>
+      <svg viewBox="0 0 420 330" role="img" aria-label="Sign-in sequence between phone, web service, Go API and Supabase Auth" style="width:100%;height:auto">
+        <g font-size="12" fill="var(--muted)" text-anchor="middle"><text x="40" y="16">Phone</text><text x="150" y="16">Web</text><text x="260" y="16">Go API</text><text x="370" y="16">Supabase Auth</text></g>
+        <g stroke="var(--line)" stroke-width="2"><line x1="40" y1="24" x2="40" y2="320"/><line x1="150" y1="24" x2="150" y2="320"/><line x1="260" y1="24" x2="260" y2="320"/><line x1="370" y1="24" x2="370" y2="320"/></g>
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--primary)"/></marker></defs>
+        <g stroke="var(--primary)" stroke-width="2" marker-end="url(#ar)"><line x1="40" y1="50" x2="148" y2="50"/><line x1="150" y1="90" x2="258" y2="90"/><line x1="260" y1="140" x2="368" y2="140"/><line x1="258" y1="180" x2="152" y2="180"/><line x1="40" y1="225" x2="148" y2="225"/><line x1="150" y1="255" x2="368" y2="255"/><line x1="150" y1="295" x2="258" y2="295"/></g>
+        <g font-size="12" fill="var(--ink)"><text x="94" y="44" text-anchor="middle">email</text><text x="204" y="84" text-anchor="middle">sign-in request</text><text x="314" y="124" text-anchor="middle">send link only if</text><text x="314" y="136" text-anchor="middle" fill="var(--muted)">admin or invited</text><text x="204" y="174" text-anchor="middle">202 — same reply always</text><text x="94" y="219" text-anchor="middle">taps "Sign in"</text><text x="260" y="249" text-anchor="middle">verify token, set session</text><text x="204" y="289" text-anchor="middle">GET /me</text></g>
+      </svg>
+      <p style="font-size:15px;margin:8px 0 0">Public sign-ups stay off in Supabase, so calling Supabase directly with the public key creates no account.</p>
+    </div>
+    <div class="card">
+      <h3>A relative's access</h3>
+      <svg viewBox="0 0 420 260" role="img" aria-label="Access states: invited, active, removed" style="width:100%;height:auto">
+        <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>
+        <g fill="var(--card)" stroke="var(--line)" stroke-width="2"><rect x="20" y="40" width="110" height="44" rx="10"/><rect x="290" y="40" width="110" height="44" rx="10"/><rect x="155" y="180" width="110" height="44" rx="10" stroke="var(--danger)"/></g>
+        <g font-size="14" font-weight="600" fill="var(--ink)" text-anchor="middle"><text x="75" y="67">invited</text><text x="345" y="67">active</text><text x="210" y="207" fill="var(--danger)">removed</text></g>
+        <g stroke="var(--muted)" stroke-width="2" fill="none" marker-end="url(#ar2)"><path d="M130 62H288"/><path d="M80 84L170 178"/><path d="M340 84L252 178"/><path d="M155 214C60 214 30 150 50 88"/></g>
+        <g font-size="12" fill="var(--muted)" text-anchor="middle"><text x="209" y="54">first sign-in</text><text x="96" y="140">removed or hidden</text><text x="330" y="140">removed or hidden</text><text x="60" y="240">invited again</text></g>
+      </svg>
+      <p style="font-size:15px;margin:8px 0 0">Restoring a hidden person leaves their access removed until the admin invites them again (E01-REQ-25).</p>
+    </div>
+  </div>
+</section>
+
+<section id="api">
+  <h2>API calls</h2>
+  <p class="sub">The seed for <code>api/openapi.yaml</code> is <a href="contract.yaml">contract.yaml</a> (valid OpenAPI 3.1). Story S1 copies it; after that, <code>api/openapi.yaml</code> wins.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Call</th><th>Story</th><th>Who</th><th>Covers</th></tr></thead><tbody>
+    <tr><td><code>POST /sign-in-requests</code></td><td><span class="story">S1</span><span class="story">S3</span></td><td>Anyone</td><td><span class="req">E01-REQ-01</span><span class="req">E01-REQ-03</span></td></tr>
+    <tr><td><code>GET /me</code></td><td><span class="story">S1</span></td><td>Signed in</td><td><span class="req">E01-REQ-02</span><span class="req">E01-REQ-07</span></td></tr>
+    <tr><td><code>PUT /me/person</code></td><td><span class="story">S1</span></td><td>Admin</td><td>Links the admin to her own record</td></tr>
+    <tr><td><code>POST /people</code>, <code>PATCH /people/{id}</code></td><td><span class="story">S1</span></td><td>Admin</td><td><span class="req">E01-REQ-09 to 13</span><span class="req">E01-REQ-15</span></td></tr>
+    <tr><td><code>PUT</code> / <code>DELETE /people/{id}/photo</code></td><td><span class="story">S1</span></td><td>Admin</td><td><span class="req">E01-REQ-14</span></td></tr>
+    <tr><td><code>GET /people/{id}</code></td><td><span class="story">S1</span><span class="story">S2</span><span class="story">S3</span></td><td>Signed in</td><td><span class="req">E01-REQ-20</span><span class="req">E01-REQ-26 to 31</span></td></tr>
+    <tr><td><code>/parent-links</code>, <code>/spouse-links</code></td><td><span class="story">S2</span></td><td>Admin</td><td><span class="req">E01-REQ-16 to 19</span></td></tr>
+    <tr><td><code>PUT /people/{id}/invitation</code></td><td><span class="story">S3</span></td><td>Admin</td><td><span class="req">E01-REQ-04 to 06</span></td></tr>
+    <tr><td><code>DELETE /people/{id}/access</code></td><td><span class="story">S4</span></td><td>Admin</td><td><span class="req">E01-REQ-08</span></td></tr>
+    <tr><td><code>hide</code>, <code>restore</code>, <code>GET /hidden-people</code></td><td><span class="story">S4</span></td><td>Admin</td><td><span class="req">E01-REQ-22 to 25</span></td></tr>
+    <tr><td><code>GET /people?name=</code></td><td><span class="story">S4</span></td><td>Signed in</td><td><span class="req">E01-REQ-40 to 42</span></td></tr>
+    <tr><td><code>POST /events/appeared</code></td><td><span class="story">S5</span></td><td>Signed in</td><td><span class="req">E01-REQ-37</span></td></tr>
+    <tr><td><code>GET /activity</code></td><td><span class="story">S5</span></td><td>Admin</td><td><span class="req">E01-REQ-33</span><span class="req">E01-REQ-34</span><span class="req">E01-REQ-36</span><span class="req">E01-REQ-38</span></td></tr>
+  </tbody></table></div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="note"><b>One person shape.</b> Fields a viewer may not see are absent from the JSON. Family comes as items with <code>sex</code>, <code>relation</code> and <code>kind</code>; the web turns them into labels like "Stepmother" or "Former wife".</div>
+    <div class="note"><b>One error shape.</b> <code>not_found</code> for anything missing or forbidden; <code>possible_duplicate</code>, <code>young_parent</code>, <code>own_ancestor</code>, <code>death_before_birth</code>, <code>photo_refused</code>, <code>email_in_use</code>, <code>email_not_sent</code>, <code>database_unavailable</code>.</div>
+  </div>
+</section>
+
+<section id="data">
+  <h2>Data</h2>
+  <p class="sub">Postgres with goose migrations. Each story adds the tables it first needs.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Table</th><th>Holds</th><th>Story</th></tr></thead><tbody>
+    <tr><td><b>person</b></td><td>Names, nickname, sex (male, female, unknown), birth and death as year / month / day / about, living status, address line / city / country, photo, <code>hidden_at</code></td><td><span class="story">S1</span> <span class="lock">hidden_at in S4</span></td></tr>
+    <tr><td><b>app_admin</b></td><td>The one admin: sign-in user, email, own person</td><td><span class="story">S1</span></td></tr>
+    <tr><td><b>parent_link</b></td><td>Parent, child, biological / adoptive / step</td><td><span class="story">S2</span></td></tr>
+    <tr><td><b>spouse_link</b></td><td>Two people, current / former</td><td><span class="story">S2</span></td></tr>
+    <tr><td><b>relative</b></td><td>Person, email, sign-in user, invited / active / removed</td><td><span class="story">S3</span></td></tr>
+    <tr><td><b>activity_event</b></td><td>Event name, ids, duration, device, time — ids only</td><td><span class="story">S5</span></td></tr>
+  </tbody></table></div>
+  <p class="lock" style="margin-top:10px;color:var(--muted);font-size:14px">Search ignores accents, so "Pena" finds "Peña". Photos: private bucket, two JPEGs per person (1200 px and 240 px).</p>
+</section>
+
+<section id="decisions">
+  <h2>Decisions</h2>
+  <p class="sub">Epic-level decisions continue the spine's numbering. Tap one to read its rules.</p>
+  <details class="ad"><summary><span class="id">AD-15</span><b>Sign-in and invitations go through the API</b><span class="bind">S1 · S3 · S4</span></summary><div class="body"><p class="k">Prevents</p><p>A sign-in page that leaks which emails are invited, and a web service holding Supabase's service key.</p><p class="k">Rules</p><ul><li>The web service sends every sign-in request to the Go API and holds only Supabase's public key.</li><li>The Go API asks for a link only for the admin email or an invited or active relative.</li><li>The Go API returns the same 202 reply every time.</li><li>Invitations go through Supabase Auth's invite call, using the Gmail sender.</li><li>Public sign-ups stay off in Supabase.</li></ul></div></details>
+  <details class="ad"><summary><span class="id">AD-16</span><b>The API works out access on every request</b><span class="bind">All stories · sibling epics</span></summary><div class="body"><p class="k">Prevents</p><p>A removed or hidden relative who keeps a working session.</p><p class="k">Rules</p><ul><li><code>access.Viewer</code> verifies the token, then reads the admin and relative rows on every request.</li><li>Anyone else gets <code>not_found</code>.</li><li>A relative's first verified request links their sign-in user by email and makes them active.</li></ul></div></details>
+  <details class="ad"><summary><span class="id">AD-17</span><b>Warnings need an explicit go-ahead</b><span class="bind">S1 · S2</span></summary><div class="body"><p class="k">Prevents</p><p>A duplicate or young-parent link saved unseen, or a warning that blocks the admin for good.</p><p class="k">Rules</p><ul><li>A matching save is refused with <code>possible_duplicate</code> or <code>young_parent</code>, naming the match.</li><li>The same request with <code>acknowledgeWarnings: true</code> saves.</li></ul></div></details>
+  <details class="ad"><summary><span class="id">AD-18</span><b>Photos are shrunk and cleaned on the server</b><span class="bind">S1 · Family tree reads thumbnails</span></summary><div class="body"><p class="k">Prevents</p><p>20 MB originals in a 1 GB free bucket, and phone photos leaking GPS location.</p><p class="k">Rules</p><ul><li>JPEG, PNG or HEIC up to 20 MB, judged by the file's bytes.</li><li>libvips applies rotation, removes all metadata, writes 1200 px and 240 px JPEGs; originals are never kept.</li><li>Signed links expire after 1 hour, all signed in one batch call per response.</li><li>One photo upload at a time per instance.</li></ul></div></details>
+  <details class="ad"><summary><span class="id">AD-19</span><b>Hiding is a timestamp, not a delete</b><span class="bind">S4 · S5 · sibling epics</span></summary><div class="body"><p class="k">Prevents</p><p>Lost history after a mistaken delete, and hidden people leaking through links, search or counts.</p><p class="k">Rules</p><ul><li>Hiding sets <code>hidden_at</code> and keeps the links.</li><li>Every read leaves out hidden people and their links, except the admin's hidden list.</li></ul></div></details>
+  <details class="ad"><summary><span class="id">AD-20</span><b>"Appeared" means the profile header is on screen</b><span class="bind">S3 · S5 · Family tree</span></summary><div class="body"><p class="k">Prevents</p><p>Load-time numbers that can't be compared with the 4 s floor.</p><p class="k">Rules</p><ul><li>Measure from navigation start, or the tap for in-app moves, until the header renders with data.</li><li>Report <code>profile_appeared</code> with <code>device: phone</code> on mobile browsers.</li><li>Activity shows the month's 75th percentile of phone times.</li></ul></div></details>
+  <details class="ad"><summary><span class="id">AD-21</span><b>Backups are encrypted with a key only the owner holds</b><span class="bind">S5</span></summary><div class="body"><p class="k">Prevents</p><p>A stolen Google Cloud account reading the family record, and backups that silently stop.</p><p class="k">Rules</p><ul><li>The nightly job encrypts the dump and photos with an <code>age</code> public key.</li><li>The private key stays only in the owner's password manager.</li><li>Standard bucket in <code>us-central1</code>, last 30 nightly copies.</li><li>A failed backup emails the owner.</li></ul><div class="why">A lost private key means unreadable backups — so a restore test with the real key comes before the first fill-in link.</div></div></details>
+  <details class="ad"><summary><span class="id">AD-22</span><b>Measures are counted at read time</b><span class="bind">S5</span></summary><div class="body"><p class="k">Prevents</p><p>Activity numbers that disagree with the profiles.</p><p class="k">Rules</p><ul><li>Tree growth counts people who aren't hidden.</li><li>Relatives with access are invited or active relatives of shown people, leaving out the admin.</li></ul></div></details>
+  <p style="font-size:15px;color:var(--muted)">Every decision holds the 4 s load floor (INV-4): one person plus close family per read, 240 px thumbnails in tiles, one static CSS file.</p>
+</section>
+
+<section id="stack">
+  <h2>New in the stack</h2>
+  <p class="sub">Read from npm, the Go module proxy and GitHub releases on 19 Dec 2026.</p>
+  <div class="tablewrap"><table><thead><tr><th>Name</th><th>Version</th><th>Why</th></tr></thead><tbody>
+    <tr><td>StyleX, its PostCSS plugin and Babel plugin</td><td>0.19.2</td><td>Replaces Tailwind; Sally's tokens in one <code>tokens.stylex.ts</code>, dark mode by <code>prefers-color-scheme</code></td></tr>
+    <tr><td>PostCSS</td><td>8.5.35</td><td>Runs the StyleX plugin</td></tr>
+    <tr><td>govips</td><td>2.20.0</td><td>Go bindings for photo processing</td></tr>
+    <tr><td>libvips (with HEIC)</td><td>8.19.0</td><td>Decodes and shrinks photos in the API image</td></tr>
+    <tr><td>age</td><td>1.4.0</td><td>Backup encryption</td></tr>
+  </tbody></table></div>
+  <p style="font-size:15px">StyleX setup follows the <a href="https://stylexjs.com/docs/learn/installation/nextjs">official Next.js guide</a>: <code>withStylex</code> from <code>@stylexjs/postcss-plugin/next</code>, which works with Turbopack on Next.js 15.3 and later. Babel compiler, not the experimental Rust one. Never the deprecated <code>@stylexjs/nextjs-plugin</code>.</p>
+</section>
+
+<section id="spine">
+  <h2>Changes to the spine, and what's next</h2>
+  <div class="grid2">
+    <div class="card"><h3>Spine version 1.1</h3><ul style="margin:0;padding-left:20px;font-size:15px">
+      <li><b>AD-3</b> gains the 110-year rule and the own-record exception — settles E01-OQ-1, unblocking story S3.</li>
+      <li><b>Stack:</b> StyleX 0.19.2 replaces Tailwind CSS 4.3.5.</li>
+      <li><b>Conventions:</b> new Styling row.</li>
+      <li><b>Deferred decisions:</b> tables, photo sizes, backup key and bucket — settled.</li>
+      <li><b>Contract index:</b> points to this design and contract.yaml.</li></ul></div>
+    <div class="card"><h3>Still open</h3><div class="warnbox"><b>E01-OQ-3 — Sex field in the epic PRD.</b> The table carries <code>person.sex</code> per the owner's choice, but E01-REQ-09 doesn't list it yet. John updates the epic PRD, then Sofia re-syncs the epic, before S1 is detailed.</div>
+    <p style="font-size:15px;margin-bottom:0">Left to each story's build: handler and file layout, SQL query shapes, test fixtures, the libvips container build, exact Supabase Auth calls, and the label wording table.</p></div>
+  </div>
+</section>
+</main>
+<footer><div class="wrap">Canonical records: <a href="arch-epic-family-record.md">arch-epic-family-record.md</a> · <a href="contract.yaml">contract.yaml</a> · <a href="../../../arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md">architecture spine</a>. These files win over this page on any difference.</div></footer>
+</body>
+</html>

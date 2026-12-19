@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family record — epic UX design · MyGeneology</title>
+<style>
+:root{--surface:#F7F7F8;--card:#FFFFFF;--ink:#16171A;--muted:#5C5F66;--line:#E4E5E9;--cover:#EDEEF1;--primary:#4A55C9;--on-primary:#FFFFFF;--soft:#EEEFFB;--danger:#C42B1C;--danger-soft:#FCEDEB;--warn:#8A5A00;--warn-soft:#FFF5DE}
+@media (prefers-color-scheme:dark){:root{--surface:#0F1012;--card:#17181B;--ink:#EDEEF0;--muted:#9A9DA6;--line:#2A2C31;--cover:#1D1F23;--primary:#8C95F0;--on-primary:#16171A;--soft:#23264A;--danger:#FF8A7A;--danger-soft:#3A1B18;--warn:#F2C46B;--warn-soft:#3A2E12}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--surface);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:-.01em}
+a{color:var(--primary)}
+.wrap{max-width:980px;margin:0 auto;padding:0 20px}
+header.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:16px;min-height:56px;overflow-x:auto}
+.mark{display:flex;align-items:center;gap:8px;font-weight:650;white-space:nowrap}
+.mark:before{content:"";width:18px;height:18px;border-radius:5px;background:var(--primary)}
+nav a{color:var(--muted);text-decoration:none;font-size:14px;white-space:nowrap;padding:6px 8px;border-radius:6px}
+nav a:hover{background:var(--card);color:var(--ink)}
+nav{display:flex;gap:2px;margin-left:auto}
+.hero{padding:56px 0 32px;display:grid;grid-template-columns:1.3fr 1fr;gap:40px;align-items:center}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:40px;line-height:1.1;letter-spacing:-.03em;margin:8px 0 16px;font-weight:700}
+h2{font-size:28px;letter-spacing:-.02em;margin:0 0 8px}
+h3{font-size:19px;margin:0 0 8px}
+.lede{font-size:19px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:4px 10px;font-size:14px}
+.chip b{color:var(--primary)}
+section{padding:48px 0;border-top:1px solid var(--line)}
+.sub{color:var(--muted);margin:0 0 24px;max-width:680px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.tablewrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.req{display:inline-block;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 5px;margin:2px 2px 0 0;white-space:nowrap}
+.yes{color:var(--ink);font-weight:600}
+.no{color:var(--muted)}
+.lock{font-size:13px;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:8px;background:var(--primary);color:var(--on-primary);text-decoration:none;font-weight:600}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.flowtabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.flowtabs button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.flowtabs button[aria-selected="true"]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+ol.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 18px 48px}
+ol.steps li:before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--soft);color:var(--primary);display:grid;place-items:center;font-weight:700;font-size:14px}
+ol.steps li:after{content:"";position:absolute;left:14px;top:32px;bottom:2px;width:2px;background:var(--line)}
+ol.steps li:last-child:after{display:none}
+ol.steps li.climax:before{background:var(--primary);color:var(--on-primary)}
+.fail{background:var(--danger-soft);color:var(--danger);border-radius:8px;padding:10px 14px;font-size:15px}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.sw{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card);font-size:13px}
+.sw i{display:block;height:56px}
+.sw div{padding:8px 10px}
+.sw code{color:var(--muted)}
+.dd{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.dd div{padding:10px 14px;border-bottom:1px solid var(--line);font-size:15px}
+.dd .h{font-size:12px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.dd .do{border-right:1px solid var(--line)}
+.dd .h.do{color:var(--primary)} .dd .h.dont{color:var(--danger)}
+.note{border-left:3px solid var(--primary);padding:12px 16px;background:var(--card);border-radius:0 8px 8px 0}
+.warnbox{border-left:3px solid var(--warn);padding:12px 16px;background:var(--warn-soft);border-radius:0 8px 8px 0}
+footer{padding:40px 0 64px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+@media (max-width:760px){.hero,.grid2,.grid3{grid-template-columns:1fr}h1{font-size:32px}.hero svg{max-width:300px;margin:0 auto;display:block}.dd{grid-template-columns:1fr}.dd .do{border-right:0}}
+:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <span class="mark">MyGeneology</span>
+  <nav aria-label="Sections"><a href="#look">The look</a><a href="#privacy">Privacy</a><a href="#screens">Screens</a><a href="#flows">Flows</a><a href="#states">States</a><a href="#voice">Voice</a><a href="#decisions">Decisions</a></nav>
+</div></header>
+
+<main class="wrap">
+<div class="hero">
+  <div>
+    <div class="eyebrow">Family record · Epic UX design · Final · 19 Dec 2026</div>
+    <h1>See who each person is — with living people kept private.</h1>
+    <p class="lede">The screens Tita Marie uses to build the family record, and the screens Peter uses to see who his family is. Facebook's habits that relatives already know, finished with Linear's calm.</p>
+    <div class="chips"><span class="chip"><b>Indigo</b> accent</span><span class="chip">Dark mode follows the phone</span><span class="chip">Phone system font</span><span class="chip">17 px text · 44 px buttons</span><span class="chip">13 surfaces · 4 flows</span></div>
+    <p style="margin-top:24px;display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="mockups/key-screens-v3.html">Open the clickable prototype</a><a class="btn ghost" href="EXPERIENCE.md">EXPERIENCE.md</a><a class="btn ghost" href="DESIGN.md">DESIGN.md</a></p>
+  </div>
+  <svg viewBox="0 0 260 470" role="img" aria-label="Sketch of Lola's profile as Peter sees it">
+    <rect x="1" y="1" width="258" height="468" rx="26" fill="var(--surface)" stroke="var(--line)" stroke-width="2"/>
+    <rect x="14" y="16" width="14" height="14" rx="4" fill="var(--primary)"/><text x="34" y="28" font-size="13" font-weight="650" fill="var(--ink)">MyGeneology</text>
+    <rect x="2" y="44" width="256" height="62" fill="var(--cover)"/>
+    <circle cx="52" cy="108" r="34" fill="#8B5E3C" stroke="var(--card)" stroke-width="4"/><text x="52" y="116" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">RR</text>
+    <text x="18" y="166" font-size="17" font-weight="650" fill="var(--ink)">Remedios Cruz Reyes</text>
+    <text x="18" y="184" font-size="12" fill="var(--muted)">"Lola Medy"</text>
+    <rect x="12" y="198" width="236" height="104" rx="10" fill="var(--card)" stroke="var(--line)"/>
+    <text x="24" y="218" font-size="10" font-weight="600" letter-spacing="1" fill="var(--muted)">ABOUT</text>
+    <text x="24" y="242" font-size="13" fill="var(--ink)">Born about 1941</text>
+    <text x="24" y="266" font-size="13" fill="var(--ink)">Lives in Tagbilaran, Philippines</text>
+    <text x="24" y="290" font-size="10" fill="var(--muted)">🔒 Full birth date is private while living</text>
+    <rect x="12" y="312" width="236" height="120" rx="10" fill="var(--card)" stroke="var(--line)"/>
+    <text x="24" y="332" font-size="10" font-weight="600" letter-spacing="1" fill="var(--muted)">FAMILY · PARENTS</text>
+    <rect x="24" y="342" width="62" height="62" rx="8" fill="#555"/><rect x="94" y="342" width="62" height="62" rx="8" fill="#6B6B6B"/>
+    <text x="24" y="420" font-size="11" font-weight="600" fill="var(--ink)">Lolo Ando</text><text x="94" y="420" font-size="11" font-weight="600" fill="var(--ink)">Lola Pacing</text>
+    <line x1="2" y1="440" x2="258" y2="440" stroke="var(--line)"/>
+    <text x="40" y="458" font-size="10" fill="var(--muted)" text-anchor="middle">Me</text><text x="100" y="458" font-size="10" fill="var(--muted)" text-anchor="middle">Search</text><text x="160" y="458" font-size="10" fill="var(--muted)" opacity=".5" text-anchor="middle">Tree</text><text x="220" y="458" font-size="10" fill="var(--muted)" text-anchor="middle">Menu</text>
+  </svg>
+</div>
+
+<section id="look">
+  <h2>The look</h2>
+  <p class="sub">Layout habits from Facebook — round photo over a cover band, an About list, a family photo grid, search on top, tabs at the bottom. Finish from Linear — quiet grey surfaces, hairline borders, one accent, crisp type. Never Facebook's blue, never Linear's 13 px density.</p>
+  <div class="swatches">
+    <div class="sw"><i style="background:#4A55C9"></i><div><b>Primary</b><br><code>#4A55C9 · dark #8C95F0</code></div></div>
+    <div class="sw"><i style="background:#16171A"></i><div><b>Ink</b><br><code>#16171A · dark #EDEEF0</code></div></div>
+    <div class="sw"><i style="background:#5C5F66"></i><div><b>Muted ink</b><br><code>#5C5F66 · dark #9A9DA6</code></div></div>
+    <div class="sw"><i style="background:#F7F7F8;border-bottom:1px solid var(--line)"></i><div><b>Surface</b><br><code>#F7F7F8 · dark #0F1012</code></div></div>
+    <div class="sw"><i style="background:#E4E5E9"></i><div><b>Hairline</b><br><code>#E4E5E9 · dark #2A2C31</code></div></div>
+    <div class="sw"><i style="background:#C42B1C"></i><div><b>Danger</b><br><code>#C42B1C · dark #FF8A7A</code></div></div>
+    <div class="sw"><i style="background:#8A5A00"></i><div><b>Warning</b><br><code>#8A5A00 · dark #F2C46B</code></div></div>
+  </div>
+  <div class="grid3" style="margin-top:16px">
+    <div class="card"><h3>Type</h3><p style="margin:0">Phone's own system font — no download, protecting the 4 s load floor. Body 17 px, never under 13 px. Names 24 px. Section labels in small uppercase.</p></div>
+    <div class="card"><h3>Contrast, measured</h3><p style="margin:0">Primary button 6.1 / 6.6 · ink 17.9 / 15.3 · muted 6.4 / 6.6 (light / dark). Dark mode buttons use dark text: white on light indigo fails at 2.7.</p></div>
+    <div class="card"><h3>Shape and depth</h3><p style="margin:0">Flat. Hairline borders, no shadows. 8 px corners on buttons and inputs, 10 px on cards and family tiles, round photos. Every target at least 44 px.</p></div>
+  </div>
+</section>
+
+<section id="privacy">
+  <h2>Who sees what</h2>
+  <p class="sub">Private values never reach the phone (AD-3). Where something is limited, a lock line says why — no blanks, no "••••".</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Profile opened</th><th>Birth date</th><th>Death date</th><th>Address</th></tr></thead>
+    <tbody>
+    <tr><td><b>Your own</b> (Peter on Peter)</td><td class="yes">Full date</td><td class="no">—</td><td class="yes">Full street</td></tr>
+    <tr><td><b>A living relative</b> (Peter on Lola)</td><td>Year only<div class="lock">🔒 Full birth date is private while living</div></td><td class="no">—</td><td>City and country</td></tr>
+    <tr><td><b>Someone who has died</b> (Peter on Lolo Ando)</td><td class="yes">Full date</td><td class="yes">Full date</td><td>City and country</td></tr>
+    <tr><td><b>Status "Not sure"</b></td><td colspan="3">Counts as living, unless born more than 110 years ago</td></tr>
+    <tr><td><b>Tita Marie, the admin</b></td><td colspan="3" class="yes">Everything, on every person</td></tr>
+    </tbody></table></div>
+  <p style="margin-top:8px"><span class="req">INV-1</span><span class="req">INV-7</span><span class="req">E01-REQ-26</span><span class="req">E01-REQ-27</span><span class="req">E01-REQ-28</span><span class="req">E01-REQ-29</span><span class="req">E01-REQ-30</span></p>
+</section>
+
+<section id="screens">
+  <h2>Screens</h2>
+  <p class="sub">Thirteen surfaces. Tabs along the bottom: Me, Search, Tree (greyed out until the Family tree epic), Menu. Tita Marie's tools live in Menu, so relatives never see them.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Surface</th><th>Reached from</th><th>For</th><th>Covers</th></tr></thead>
+    <tbody>
+    <tr><td><b>Sign in</b></td><td>Any address while signed out</td><td>Everyone</td><td><span class="req">E01-REQ-01</span><span class="req">E01-REQ-03</span></td></tr>
+    <tr><td><b>Check your email</b></td><td>After sending</td><td>Everyone — same reply for every address</td><td><span class="req">E01-REQ-03</span></td></tr>
+    <tr><td><b>Sign-in link page</b></td><td>The emailed link</td><td>One "Sign in" button, then your own profile</td><td><span class="req">E01-REQ-02</span><span class="req">E01-REQ-07</span></td></tr>
+    <tr><td><b>Profile</b></td><td>Me tab, a family tile, a search result</td><td>Everyone</td><td><span class="req">E01-REQ-09</span><span class="req">E01-REQ-20</span><span class="req">E01-REQ-21</span><span class="req">E01-REQ-26 to 31</span></td></tr>
+    <tr><td><b>Add or edit person</b></td><td>Menu › Add a person; Profile › Edit</td><td>Admin</td><td><span class="req">E01-REQ-09 to 15</span></td></tr>
+    <tr><td><b>Link family</b></td><td>Edit › Family; empty Family card</td><td>Admin</td><td><span class="req">E01-REQ-16 to 19</span></td></tr>
+    <tr><td><b>Invite and access</b></td><td>Profile › Invite (living people only)</td><td>Admin</td><td><span class="req">E01-REQ-04 to 06</span><span class="req">E01-REQ-08</span></td></tr>
+    <tr><td><b>Hide confirmation</b></td><td>Profile › Hide</td><td>Admin</td><td><span class="req">E01-REQ-22</span><span class="req">E01-REQ-23</span></td></tr>
+    <tr><td><b>Hidden people</b></td><td>Menu › Hidden people</td><td>Admin</td><td><span class="req">E01-REQ-22</span><span class="req">E01-REQ-24</span><span class="req">E01-REQ-25</span></td></tr>
+    <tr><td><b>Search</b></td><td>Search tab; top-bar icon</td><td>Everyone — results as you type, from the second letter</td><td><span class="req">E01-REQ-40 to 42</span></td></tr>
+    <tr><td><b>Activity</b></td><td>Menu › Activity</td><td>Admin</td><td><span class="req">E01-REQ-33</span><span class="req">E01-REQ-34</span><span class="req">E01-REQ-36</span><span class="req">E01-REQ-38</span></td></tr>
+    <tr><td><b>Offline page</b></td><td>Database unavailable</td><td>Everyone — "MyGeneology is resting", no error details</td><td><span class="req">E01-REQ-32</span></td></tr>
+    <tr><td><b>Not available</b></td><td>Missing or forbidden person, removed relative, Activity for a relative</td><td>Everyone</td><td><span class="req">E01-REQ-08</span><span class="req">E01-REQ-33</span><span class="req">INV-2</span></td></tr>
+    </tbody></table></div>
+  <p class="lock" style="margin-top:8px">No screen: open events, load-time events and ids-only events (E01-REQ-35, E01-REQ-37, E01-REQ-39) — story S5 records them.</p>
+</section>
+
+<section id="flows">
+  <h2>Flows</h2>
+  <p class="sub">The four journeys from the epic PRD, step by step. The highlighted step is the moment that matters.</p>
+  <div class="flowtabs" role="tablist">
+    <button role="tab" aria-selected="true" data-f="f1">Tita Marie starts the family record</button>
+    <button role="tab" aria-selected="false" data-f="f2">Peter sees who his family is</button>
+    <button role="tab" aria-selected="false" data-f="f3">Tita Marie fixes a mistake</button>
+    <button role="tab" aria-selected="false" data-f="f4">Tita Marie sees whether the family uses the app</button>
+  </div>
+  <div class="card" role="tabpanel" id="f1"><ol class="steps">
+    <li>She enters the admin email and gets the "check your email" reply. <span class="req">E01-REQ-01</span></li>
+    <li>She taps the emailed link, then "Sign in", and becomes the admin. With no profile yet, she sees "Add yourself first, then your family." <span class="req">E01-REQ-02</span></li>
+    <li>Menu › Add a person: herself, then Lola with year 1941 and "About" ticked, then Richard with a full date. <span class="req">E01-REQ-10</span></li>
+    <li>A second Richard Santos born 1969 brings the duplicate warning; she opens the first one instead. <span class="req">E01-REQ-13</span></li>
+    <li>On Richard's profile she links him as biological son of Lola's first cousin, and adds a former and a current wife. <span class="req">E01-REQ-16</span><span class="req">E01-REQ-17</span></li>
+    <li class="climax"><b>Richard's profile lists his parents, wives and children; each tile opens that person.</b> <span class="req">E01-REQ-20</span><span class="req">E01-REQ-21</span></li>
+  </ol><p class="fail">If a link would make Richard his own ancestor, MyGeneology refuses it and says why. (E01-REQ-18)</p></div>
+  <div class="card" role="tabpanel" id="f2" hidden><ol class="steps">
+    <li>On Peter's profile Tita Marie taps Invite, enters his email and sends. <span class="req">E01-REQ-04</span></li>
+    <li>Peter taps the link, then "Sign in", and lands on his own profile: "This is you", his full birth date and street. <span class="req">E01-REQ-07</span><span class="req">E01-REQ-28</span></li>
+    <li>He searches "Lola" and opens Remedios Cruz Reyes: "Born about 1941", "Lives in Tagbilaran, Philippines", and the lock line. <span class="req">INV-1</span><span class="req">INV-7</span></li>
+    <li class="climax"><b>He searches "Ando" and opens Lolo Ando: full birth and death dates, "Lived in Loay, Philippines".</b> <span class="req">E01-REQ-29</span></li>
+  </ol><p class="fail">If the invitation email fails, Tita Marie sees the failure and taps Try again. (E01-REQ-06)</p></div>
+  <div class="card" role="tabpanel" id="f3" hidden><ol class="steps">
+    <li>She searches "Richard" and sees two results with the same birth year.</li>
+    <li>She edits the right Richard's nickname and saves. <span class="req">E01-REQ-15</span></li>
+    <li>On the duplicate she taps Hide and confirms; he disappears from every profile and from search. An Undo note shows for 8 seconds. <span class="req">E01-REQ-22</span></li>
+    <li>A week later: Menu › Hidden people › Restore. He shows again with his family links. <span class="req">E01-REQ-24</span></li>
+    <li class="climax"><b>She removes a relative's access; his next visit shows the Not available page.</b> <span class="req">E01-REQ-08</span></li>
+  </ol><p class="fail">A restored former relative trying to sign in gets the usual reply but no email, until Tita Marie invites them again. (E01-REQ-25)</p></div>
+  <div class="card" role="tabpanel" id="f4" hidden><ol class="steps">
+    <li>Tita Marie opens Menu › Activity.</li>
+    <li class="climax"><b>She reads people in the record, relatives who came back this month, and phone load time for 3 in 4 opens — each against its goal.</b> <span class="req">E01-REQ-34</span><span class="req">E01-REQ-36</span><span class="req">E01-REQ-38</span></li>
+  </ol><p class="fail">If Peter opens the Activity address, he gets the Not available page. (E01-REQ-33)</p></div>
+</section>
+
+<section id="states">
+  <h2>States</h2>
+  <p class="sub">Every screen covers loading, empty, error and permission — not just the happy path.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Surface</th><th>Loading</th><th>Empty</th><th>Error</th><th>No permission</th></tr></thead>
+    <tbody>
+    <tr><td><b>Profile</b></td><td>Grey skeletons</td><td>"No family recorded yet." Admin also gets "Link family"</td><td>Offline page</td><td>Not available page</td></tr>
+    <tr><td><b>Search</b></td><td>Three skeleton rows</td><td>"Nobody matches "…"" with a nickname hint</td><td>Offline page</td><td>Hidden people never appear for relatives</td></tr>
+    <tr><td><b>Add or edit</b></td><td>"Saving…"</td><td>Blank form</td><td>Refusal banner; warning banner for duplicates and young parents</td><td>Admin only</td></tr>
+    <tr><td><b>Invite and access</b></td><td>"Sending…"</td><td>—</td><td>Send failed + Try again; email already used</td><td>Admin only</td></tr>
+    <tr><td><b>Hidden people</b></td><td>Skeleton rows</td><td>"Nobody is hidden"</td><td>Offline page</td><td>Admin only</td></tr>
+    <tr><td><b>Activity</b></td><td>Skeleton stats</td><td>"No activity yet."</td><td>Offline page</td><td>Relatives get Not available</td></tr>
+    <tr><td><b>Sign in</b></td><td>"Sending…"</td><td>—</td><td>Same reply for every address</td><td>Restored relative without a new invitation gets the same reply</td></tr>
+    </tbody></table></div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="note"><b>Hide a person.</b> Profile → confirm sheet "Hide Richard from the family record? He and his family links disappear for everyone but you. You can restore him from Hidden people." → back, with "Richard is hidden. Undo" for 8 seconds.</div>
+    <div class="note"><b>Remove access.</b> Invite and access → confirm sheet "Remove Peter's access? He won't be able to open MyGeneology. His profile stays." → "Peter can't sign in. Invite again to give access."</div>
+  </div>
+</section>
+
+<section id="voice">
+  <h2>Voice</h2>
+  <p class="sub">Plain, warm, short — written for a 75-year-old tita on a phone. No exclamation marks, no emoji, no streaks.</p>
+  <div class="dd">
+    <div class="h do">Say</div><div class="h dont">Not</div>
+    <div class="do">"Born about 1941"</div><div>"DOB: c. 1941"</div>
+    <div class="do">"Full birth date is private while living"</div><div>"Restricted field"</div>
+    <div class="do">"If this address is invited, a sign-in link is on its way."</div><div>"Email not found"</div>
+    <div class="do">"The death date is before the birth date. Check both dates."</div><div>"Invalid date range"</div>
+    <div class="do">"Grace Lim already uses this email address. Each relative needs their own."</div><div>"Duplicate email"</div>
+    <div class="do">"MyGeneology is resting. Try again in a few minutes."</div><div>"500 Internal Server Error"</div>
+    <div class="do" style="border-bottom:0">"Hide Richard from the family record?"</div><div style="border-bottom:0">"Delete Richard permanently?"</div>
+  </div>
+</section>
+
+<section id="decisions">
+  <h2>Decisions and what's next</h2>
+  <div class="grid2">
+    <div class="card"><h3>Settled by the owner, 18–19 Dec 2026</h3><ul style="margin:0;padding-left:20px">
+      <li>The look is set in this epic; later epics inherit it.</li>
+      <li>Facebook's layout habits, Linear's restraint, indigo accent.</li>
+      <li>Dark mode follows the phone; phone system font.</li>
+      <li>Full name leads; nickname below in quotes.</li>
+      <li>Invite only on living people's profiles.</li>
+      <li>Laptop shows the phone layout, centred, up to 600 px.</li>
+      <li>Search as you type; Undo after Hide; "Leave without saving?"; new person opens after Add; "Add yourself first" on first sign-in.</li>
+    </ul></div>
+    <div class="card"><h3>Handoff: a sex field</h3><div class="warnbox">The owner chose to add <b>Sex (Male, Female, Unknown)</b> so family labels read Mother, Son or Sister — neutral labels like Parent or Sibling when Unknown. The profile fields (E01-REQ-09) don't list it yet.</div>
+      <p style="margin-bottom:0"><b>Next:</b> John updates E01-REQ-09 in the epic PRD, then Sofia re-syncs the epic, before stories S1 (the form) and S2 (the labels) are detailed. Winston's epic tech design should include the field too.</p></div>
+  </div>
+  <p class="lock" style="margin-top:16px">Deferred past v1: Filipino kin terms (Lola, Tito) as labels; a full desktop layout. The Tree tab and "See [name]'s tree" are placeholders until the Family tree epic.</p>
+</section>
+</main>
+<footer><div class="wrap">Canonical records: <a href="ux-epic-family-record.md">ux-epic-family-record.md</a> · <a href="EXPERIENCE.md">EXPERIENCE.md</a> · <a href="DESIGN.md">DESIGN.md</a> · <a href="mockups/key-screens-v3.html">key-screens-v3.html</a>. These files win over this page on any difference. Test family names are invented.</div></footer>
+<script>
+document.querySelectorAll('.flowtabs button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.flowtabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  document.querySelectorAll('[role=tabpanel]').forEach(p=>p.hidden=p.id!==b.dataset.f);
+}));
+</script>
+</body>
+</html>
