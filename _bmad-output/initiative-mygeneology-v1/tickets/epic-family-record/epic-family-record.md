@@ -1,6 +1,8 @@
 ---
 type: epic
 title: "Family record"
+tracker_id: "1"
+remote: "https://github.com/danswater/mygeneology_1/issues/1"
 parent: initiative-mygeneology-v1
 covers: [CAP-1, CAP-2, CAP-3, CAP-8]
 okrs: [OKR-1, OKR-4, OKR-5]

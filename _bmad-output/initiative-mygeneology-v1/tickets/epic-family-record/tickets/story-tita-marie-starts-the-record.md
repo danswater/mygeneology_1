@@ -11,6 +11,9 @@ after: []
 refined: true
 hitl: true
 risk: medium
+tracker_id: "2"
+remote: "https://github.com/danswater/mygeneology_1/issues/2"
+tracker_status: backlog
 ---
 
 # Tita Marie starts the record
