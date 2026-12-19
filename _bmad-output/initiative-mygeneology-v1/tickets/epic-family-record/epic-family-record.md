@@ -167,5 +167,5 @@ Verbatim from the epic PRD's chunky story slice map and its 100% REQ coverage ma
 - Decision: 2026-12-19 — (KIN-1) The owner added a sex field (male, female, unknown) so relationship labels read Mother or Son, neutral when unknown; E01-REQ-09 and E01-REQ-43 to E01-REQ-45 in the epic PRD v1.3.0 settle E01-OQ-3.
 - Decision: 2026-12-20 — E01-OQ-1 settled: the architecture spine's AD-3 (v1.1.0) carries the 110-year rule and the own-record exception; S3 is no longer blocked on it.
 - Decision: 2026-12-20 — S5 adds a backup restore test with the real age key (AD-11, AD-21), since S5 ships the live site and its backup.
-- Open question: E01-OQ-4 — Do invited relatives who have not yet signed in count as relatives with access for OKR-4? The tech design assumes yes (AD-22). Owner decides before S5 is detailed.
-- Open question: E01-OQ-5 — Is Invite limited to living people's profiles? The UX design shows it only there; E01-REQ-04 does not say. Owner decides before S3 is detailed.
+- Decision: 2026-12-20 — E01-OQ-4 settled: invited relatives who have not yet signed in count as relatives with access for OKR-4 (owner; confirms the AD-22 assumption).
+- Decision: 2026-12-20 — E01-OQ-5 settled: the admin can invite only from a living person's profile, as the UX design shows (owner). The epic PRD's E01-REQ-04 does not say so yet; John adds it on his next PRD update.
