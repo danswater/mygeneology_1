@@ -12,6 +12,10 @@ sources:
 companions:
   - _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/prd-epic-family-record/prd-epic-family-record.md
   - _bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md
+  - _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/arch-epic-family-record/arch-epic-family-record.md
+  - _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/arch-epic-family-record/contract.yaml
+  - _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/ux-epic-family-record/EXPERIENCE.md
+  - _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/ux-epic-family-record/DESIGN.md
 after: []
 refined: true
 risk: high
@@ -21,7 +25,7 @@ risk: high
 
 ## Description
 
-The admin adds relatives and their relationships, and invites family members, who open the profiles. It comes first because every other epic needs people, relationships, access and privacy rules. Journeys, edge cases, instrumentation and seams live in the [epic PRD](prd-epic-family-record/prd-epic-family-record.md).
+The admin adds relatives and their relationships, and invites family members, who open the profiles. It comes first because every other epic needs people, relationships, access and privacy rules. Journeys, edge cases, instrumentation and seams live in the [epic PRD](prd-epic-family-record/prd-epic-family-record.md); screens and flows in the [epic UX design](ux-epic-family-record/EXPERIENCE.md) and [DESIGN.md](ux-epic-family-record/DESIGN.md); API, tables and AD-15 to AD-22 in the [epic tech design](arch-epic-family-record/arch-epic-family-record.md) and its [contract.yaml](arch-epic-family-record/contract.yaml).
 
 ## Outcome
 
@@ -59,13 +63,14 @@ Read three months after the first fill-in link goes out.
 
 **People**
 
-- **E01-REQ-09 — Profile fields:** MyGeneology shall let the admin record first name, middle name, last name, nickname, birth date, death date, photo, address and living status.
+- **E01-REQ-09 — Profile fields:** MyGeneology shall let the admin record first name, middle name, last name, nickname, sex, birth date, death date, photo, address and living status.
 - **E01-REQ-10 — Partial dates:** MyGeneology shall accept a birth or death date as a year, a year and month, or a full date, each optionally marked "about".
 - **E01-REQ-11 — Death date sets deceased:** WHEN the admin enters a death date, MyGeneology shall set the person's living status to deceased.
 - **E01-REQ-12 — Death before birth:** IF a death date is before the birth date, THEN MyGeneology shall refuse the save and name the conflict.
 - **E01-REQ-13 — Possible duplicate:** IF a new person's name and birth year match an existing person, THEN MyGeneology shall warn the admin and name the match.
 - **E01-REQ-14 — Photo limits:** IF a photo is not JPEG, PNG or HEIC, or is over 20 MB, THEN MyGeneology shall refuse the photo and state the reason.
 - **E01-REQ-15 — Edit a person:** MyGeneology shall let the admin change every field of a person.
+- **E01-REQ-43 — Sex values:** MyGeneology shall record sex as male, female or unknown, with unknown when the admin enters none.
 
 **Relationships**
 
@@ -75,6 +80,8 @@ Read three months after the first fill-in link goes out.
 - **E01-REQ-19 — Young parent:** IF a parent is younger than 12 at the child's birth, THEN MyGeneology shall warn the admin and allow the save.
 - **E01-REQ-20 — Close family on the profile:** MyGeneology shall list on each profile the parents, spouses, siblings and children, each with its relationship type.
 - **E01-REQ-21 — Open from a name:** WHEN a viewer selects a name on a profile, MyGeneology shall open that person's profile.
+- **E01-REQ-44 — Relationship by sex:** MyGeneology shall name each close-family relationship on a profile by that relative's sex, such as mother or son.
+- **E01-REQ-45 — Unknown sex:** IF a relative's sex is unknown, THEN MyGeneology shall name the relationship without a sex, such as parent or child.
 
 **Hide and restore**
 
@@ -111,12 +118,12 @@ Read three months after the first fill-in link goes out.
 
 ## Story Coverage Matrix
 
-Verbatim from the epic PRD's chunky story slice map.
+Verbatim from the epic PRD's chunky story slice map and its 100% REQ coverage matrix (v1.3.0).
 
 | Story | Chunky Vertical Slice | Requirements Covered | Binding Invariants | OKRs Moved |
 | --- | --- | --- | --- | --- |
-| **S1** | Tita Marie starts the record: the admin signs in first and adds, edits and checks people, with partial dates and photos | E01-REQ-01, E01-REQ-02, E01-REQ-09 to E01-REQ-15, E01-REQ-32 | All, by inheritance | OKR-1 |
-| **S2** | Family links on the profile: the admin links parents and spouses; every profile lists close family, each name opening a profile | E01-REQ-16 to E01-REQ-21 | All, by inheritance | OKR-1 |
+| **S1** | Tita Marie starts the record: the admin signs in first and adds, edits and checks people, with partial dates and photos | E01-REQ-01, E01-REQ-02, E01-REQ-09 to E01-REQ-15, E01-REQ-32, E01-REQ-43 | All, by inheritance | OKR-1 |
+| **S2** | Family links on the profile: the admin links parents and spouses; every profile lists close family, each name opening a profile | E01-REQ-16 to E01-REQ-21, E01-REQ-44, E01-REQ-45 | All, by inheritance | OKR-1 |
 | **S3** | Peter is invited and sees his family safely: an invited relative signs in, lands on his own profile and sees others shaped by privacy | E01-REQ-03 to E01-REQ-07, E01-REQ-26 to E01-REQ-31 | INV-1, INV-2, INV-4, INV-7 | OKR-4, OKR-5 |
 | **S4** | Find anyone, fix anything: viewers search by name; the admin hides, restores and removes access | E01-REQ-08, E01-REQ-22 to E01-REQ-25, E01-REQ-40 to E01-REQ-42 | All, by inheritance | None |
 | **S5** | Is the family using it?: the admin reads tree growth, relatives coming back and load time | E01-REQ-33 to E01-REQ-39 | INV-4 (measured) | OKR-1, OKR-4, OKR-5 |
@@ -126,7 +133,7 @@ Verbatim from the epic PRD's chunky story slice map.
 - An invited relative opens a living person's profile and sees only the limited details: birth year, and city or country (INV-1, INV-7).
 - A relative opens their own profile and sees their full birth date and full address (E01-REQ-28).
 - A visitor without invited access sees no person's record (INV-2).
-- The admin adds a person with a remarriage and a step, adoptive or biological parent, and the profile shows each relationship as recorded.
+- The admin adds a person with a remarriage and a step, adoptive or biological parent, and the profile shows each relationship as recorded, labelled by sex ("Stepmother", "Former wife"), or neutral ("Parent") when sex is unknown (E01-REQ-44, E01-REQ-45).
 - The activity analytics page shows approved people, active relatives and load times (OKR-1, OKR-4, OKR-5).
 - Profiles appear on a phone within 4 s for 75% of opens (INV-4, OKR-5).
 
@@ -143,6 +150,10 @@ Verbatim from the epic PRD's chunky story slice map.
 - prd — _bmad-output/initiative-mygeneology-v1/prd-mygeneology/prd-mygeneology.md, section Epic map, E01
 - prd — _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/prd-epic-family-record/prd-epic-family-record.md, sections Requirements, Rules edge cases and failure modes, Instrumentation, Seams, Chunky story slice map
 - architecture — _bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md, AD-1 to AD-14, Contract index, Explicitly deferred decisions
+- architecture — _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/arch-epic-family-record/arch-epic-family-record.md, sections Story seam contracts, Data schema and migrations, Component and state flows, AD-15 to AD-22, Stack
+- contract — _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/arch-epic-family-record/contract.yaml, OpenAPI 3.1 seed that S1 copies to api/openapi.yaml
+- ux — _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/ux-epic-family-record/EXPERIENCE.md, sections Information Architecture, Component Patterns, State Patterns, Key Flows
+- design — _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/ux-epic-family-record/DESIGN.md, tokens and components; mockup ux-epic-family-record/mockups/key-screens-v3.html
 
 ## Notes
 
@@ -153,4 +164,8 @@ Verbatim from the epic PRD's chunky story slice map.
 - Decision: 2026-12-18 — The story split is the epic PRD's chunky story slice map verbatim (S1 to S5), built in one line: each story waits on the one before.
 - Decision: 2026-12-18 — Going live (Cloud Run deployment, nightly backup and its key per AD-11, cold-start load measurement per AD-14) folds into S5; S1 also binds INV-2.
 - Decision: 2026-12-18 — Owner chose Sally (epic UX design) and Winston (epic tech design: AD-3 update, tables, photo sizes, backup key) in fresh chats before stories are detailed; then S1, S2, S4, S5 are detailed, and S3 once AD-3 is updated.
-- Open question: E01-OQ-1 — Winston updates AD-3 in the architecture spine with the 110-year rule and the own-record exception. Blocks detailing S3 (E01-REQ-26 to E01-REQ-28).
+- Decision: 2026-12-19 — (KIN-1) The owner added a sex field (male, female, unknown) so relationship labels read Mother or Son, neutral when unknown; E01-REQ-09 and E01-REQ-43 to E01-REQ-45 in the epic PRD v1.3.0 settle E01-OQ-3.
+- Decision: 2026-12-20 — E01-OQ-1 settled: the architecture spine's AD-3 (v1.1.0) carries the 110-year rule and the own-record exception; S3 is no longer blocked on it.
+- Decision: 2026-12-20 — S5 adds a backup restore test with the real age key (AD-11, AD-21), since S5 ships the live site and its backup.
+- Open question: E01-OQ-4 — Do invited relatives who have not yet signed in count as relatives with access for OKR-4? The tech design assumes yes (AD-22). Owner decides before S5 is detailed.
+- Open question: E01-OQ-5 — Is Invite limited to living people's profiles? The UX design shows it only there; E01-REQ-04 does not say. Owner decides before S3 is detailed.
