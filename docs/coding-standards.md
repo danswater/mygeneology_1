@@ -410,3 +410,19 @@ const addRecentPerson = (personId: string): void => { /* ... */ };
 - Table-driven tests with `t.Run` and named cases.
 - Always run with `-race`.
 - Test data uses invented families only.
+
+---
+
+## Branches
+
+Never push to `main`. Work on a branch and open a pull request.
+
+Name a branch `<kind>/<issue>-<title>`: `<issue>` is the GitHub issue number and `<title>` is the issue title in kebab case.
+
+| Work    | Branch                                 |
+| ------- | -------------------------------------- |
+| Story   | `feat/2-tita-marie-starts-the-record`  |
+| Bug     | `fix/<issue>-<title>`                  |
+| POC     | `poc/<issue>-<title>`                  |
+| Chore   | `chore/<issue>-<title>`                |
+| Release | `release/1.2.3`                        |

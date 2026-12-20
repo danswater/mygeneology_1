@@ -7,7 +7,7 @@ A private family-tree website for one extended family. Next.js web service and G
 
 ## Policy
 
-- Never push to `main`; work on a branch and open a pull request.
+- Never push to `main`; work on a branch named as in `docs/coding-standards.md` (Branches) and open a pull request.
 - Never edit `_bmad/` or `_bmad-output/`; planning changes go through the BMad planning skills.
 - Use invented families only in tests, fixtures, seed data, screenshots, issues and commit messages, because this repository is public; never commit real names, photos, emails, addresses or GEDCOM files.
 - Keep secrets in environment variables; commit `.env.example` with placeholders, never `.env`.
