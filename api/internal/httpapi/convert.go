@@ -1,0 +1,108 @@
+package httpapi
+
+import (
+	"github.com/danswater/mygeneology_1/api/internal/access"
+	"github.com/danswater/mygeneology_1/api/internal/apigen"
+	"github.com/danswater/mygeneology_1/api/internal/record"
+	"github.com/danswater/mygeneology_1/api/internal/shared"
+)
+
+func toViewer(v access.Viewer) apigen.Viewer {
+	return apigen.Viewer{Role: apigen.ViewerRole(v.Role), PersonId: v.PersonID}
+}
+
+func fromPersonInput(in apigen.PersonInput) record.Input {
+	out := record.Input{
+		FirstName:           in.FirstName,
+		MiddleName:          str(in.MiddleName),
+		LastName:            str(in.LastName),
+		Nickname:            str(in.Nickname),
+		Birth:               fromDate(in.Birth),
+		Death:               fromDate(in.Death),
+		AcknowledgeWarnings: in.AcknowledgeWarnings != nil && *in.AcknowledgeWarnings,
+	}
+	if in.Sex != nil {
+		out.Sex = string(*in.Sex)
+	}
+	if in.LivingStatus != nil {
+		out.LivingStatus = string(*in.LivingStatus)
+	}
+	if in.Address != nil {
+		out.Address = record.Address{Line: str(in.Address.Line), City: str(in.Address.City), Country: str(in.Address.Country)}
+	}
+	return out
+}
+
+func fromDate(d *apigen.PartialDate) *shared.PartialDate {
+	if d == nil {
+		return nil
+	}
+	out := &shared.PartialDate{Year: d.Year, About: d.About}
+	if d.Month != nil {
+		out.Month = *d.Month
+	}
+	if d.Day != nil {
+		out.Day = *d.Day
+	}
+	return out
+}
+
+func toPerson(p record.Person) apigen.Person {
+	status := apigen.LivingStatus(p.LivingStatus)
+	living := p.EffectiveLiving
+	out := apigen.Person{
+		Id:              p.ID,
+		FirstName:       p.FirstName,
+		MiddleName:      ptr(p.MiddleName),
+		LastName:        ptr(p.LastName),
+		Nickname:        ptr(p.Nickname),
+		Sex:             apigen.Sex(p.Sex),
+		Birth:           toDate(p.Birth),
+		Death:           toDate(p.Death),
+		LivingStatus:    &status,
+		EffectiveLiving: &living,
+		Family:          []apigen.Kin{},
+	}
+	if p.Address != (record.Address{}) {
+		out.Address = &apigen.Address{Line: ptr(p.Address.Line), City: ptr(p.Address.City), Country: ptr(p.Address.Country)}
+	}
+	if p.Photo != nil {
+		photo := toPhoto(*p.Photo)
+		out.Photo = &photo
+	}
+	return out
+}
+
+func toDate(d *shared.PartialDate) *apigen.PartialDate {
+	if d == nil {
+		return nil
+	}
+	out := &apigen.PartialDate{Year: d.Year, About: d.About}
+	if d.Month > 0 {
+		m := d.Month
+		out.Month = &m
+	}
+	if d.Day > 0 {
+		day := d.Day
+		out.Day = &day
+	}
+	return out
+}
+
+func toPhoto(l record.PhotoLinks) apigen.Photo {
+	return apigen.Photo{Large: ptr(l.Large), Thumb: ptr(l.Thumb)}
+}
+
+func str(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func ptr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}

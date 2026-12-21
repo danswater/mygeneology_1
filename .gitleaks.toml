@@ -1,0 +1,44 @@
+# Secret scan for commits and pull requests (docs/coding-standards.md; AGENTS.md, Policy).
+# Runs as the pre-commit hook (.githooks/pre-commit) and in CI.
+title = "MyGeneology gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "supabase-secret-key"
+description = "Supabase secret key: database and storage access belong to the Go API alone (AD-2)"
+regex = '''\bsb_secret_[A-Za-z0-9_-]{20,}\b'''
+keywords = ["sb_secret_"]
+
+[[rules]]
+id = "supabase-publishable-key"
+description = "Supabase publishable key: keep it in environment variables, not the repository"
+regex = '''\bsb_publishable_[A-Za-z0-9_-]{20,}\b'''
+keywords = ["sb_publishable_"]
+
+[[rules]]
+id = "supabase-service-role-jwt"
+description = "Supabase legacy service_role key (a JWT whose payload names the service_role)"
+regex = '''\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]*(?:c2VydmljZV9yb2xl|NlcnZpY2Vfcm9sZ|zZXJ2aWNlX3JvbG)[A-Za-z0-9_-]*\.[A-Za-z0-9_-]{10,}\b'''
+keywords = ["eyj"]
+
+[[rules]]
+id = "postgres-url-with-password"
+description = "Postgres connection string with a real password"
+regex = '''postgres(?:ql)?://[^:\s/]+:([^@\s]{6,})@'''
+secretGroup = 1
+keywords = ["postgres://", "postgresql://"]
+
+[allowlist]
+description = "Placeholders and the local Supabase stack's fixed development password"
+regexTarget = "match"
+regexes = [
+  '''postgres(?:ql)?://postgres:postgres@''',
+  '''postgres(?:ql)?://[^:\s/]+:replace_me@''',
+]
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)go\.sum$''',
+]

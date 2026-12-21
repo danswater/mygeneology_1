@@ -1,0 +1,145 @@
+// Package access works out who is asking (AD-12, AD-16): it verifies the
+// Supabase token, makes the first verified admin-email sign-in the admin
+// (E01-REQ-02), and sends sign-in links only to the admin email (AD-15).
+package access
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/danswater/mygeneology_1/api/internal/shared"
+)
+
+// Role is what the viewer may do.
+type Role string
+
+// Roles. Relatives arrive in story S3.
+const (
+	RoleAdmin    Role = "admin"
+	RoleRelative Role = "relative"
+)
+
+// Viewer is the signed-in person behind a request. The API works it out from
+// the token on every request; it never trusts a viewer named in the request.
+type Viewer struct {
+	Role       Role
+	AuthUserID uuid.UUID
+	// PersonID is the viewer's own person record, if linked.
+	PersonID *uuid.UUID
+}
+
+// IsAdmin reports whether the viewer is the admin.
+func (v Viewer) IsAdmin() bool { return v.Role == RoleAdmin }
+
+// Claims are the verified parts of a Supabase access token.
+type Claims struct {
+	UserID uuid.UUID
+	Email  string
+}
+
+// TokenVerifier verifies a Supabase access token.
+type TokenVerifier interface {
+	Verify(ctx context.Context, token string) (Claims, error)
+}
+
+// Service resolves viewers and links the admin to her own person record.
+type Service struct {
+	pool       *pgxpool.Pool
+	verifier   TokenVerifier
+	adminEmail string
+}
+
+// NewService builds the access service. adminEmail is ADMIN_EMAIL, set at deployment.
+func NewService(pool *pgxpool.Pool, verifier TokenVerifier, adminEmail string) *Service {
+	return &Service{pool: pool, verifier: verifier, adminEmail: strings.TrimSpace(adminEmail)}
+}
+
+// Viewer verifies the token and returns the viewer. A missing or bad token, or
+// a user who is neither the admin nor a relative, gives shared.ErrNotFound.
+func (s *Service) Viewer(ctx context.Context, token string) (Viewer, error) {
+	if token == "" {
+		return Viewer{}, shared.ErrNotFound
+	}
+	claims, err := s.verifier.Verify(ctx, token)
+	if err != nil {
+		return Viewer{}, fmt.Errorf("verify token: %w", shared.ErrNotFound)
+	}
+	return s.viewerForClaims(ctx, claims)
+}
+
+func (s *Service) viewerForClaims(ctx context.Context, claims Claims) (Viewer, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Viewer{}, shared.DBError("begin viewer", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	viewer, found, err := adminByUser(ctx, tx, claims.UserID)
+	if err != nil {
+		return Viewer{}, err
+	}
+	if !found && s.isAdminEmail(claims.Email) {
+		// The first verified sign-in with the admin email becomes the admin.
+		// The single-row constraint means two first sign-ins cannot both win.
+		_, err = tx.Exec(ctx,
+			`insert into app_admin (auth_user_id, email) values ($1, $2) on conflict do nothing`,
+			claims.UserID, strings.ToLower(claims.Email))
+		if err != nil {
+			return Viewer{}, shared.DBError("insert app_admin", err)
+		}
+		viewer, found, err = adminByUser(ctx, tx, claims.UserID)
+		if err != nil {
+			return Viewer{}, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Viewer{}, shared.DBError("commit viewer", err)
+	}
+	if !found {
+		return Viewer{}, shared.ErrNotFound
+	}
+	return viewer, nil
+}
+
+// LinkAdminPerson records the admin's own person record. A missing person
+// gives shared.ErrNotFound.
+func (s *Service) LinkAdminPerson(ctx context.Context, viewer Viewer, personID uuid.UUID) error {
+	if !viewer.IsAdmin() {
+		return shared.ErrNotFound
+	}
+	tag, err := s.pool.Exec(ctx,
+		`update app_admin set person_id = $1 where auth_user_id = $2`, personID, viewer.AuthUserID)
+	if shared.SQLState(err) == "23503" { // foreign_key_violation: no such person
+		return shared.ErrNotFound
+	}
+	if err != nil {
+		return shared.DBError("link admin person", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return shared.ErrNotFound
+	}
+	return nil
+}
+
+func (s *Service) isAdminEmail(email string) bool {
+	return s.adminEmail != "" && strings.EqualFold(strings.TrimSpace(email), s.adminEmail)
+}
+
+func adminByUser(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (Viewer, bool, error) {
+	var personID *uuid.UUID
+	err := tx.QueryRow(ctx,
+		`select person_id from app_admin where auth_user_id = $1`, userID).Scan(&personID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Viewer{}, false, nil
+	}
+	if err != nil {
+		return Viewer{}, false, shared.DBError("select app_admin", err)
+	}
+	return Viewer{Role: RoleAdmin, AuthUserID: userID, PersonID: personID}, true, nil
+}

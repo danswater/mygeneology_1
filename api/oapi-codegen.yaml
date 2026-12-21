@@ -1,0 +1,10 @@
+# Go server types from api/openapi.yaml (AD-13). Run `go generate ./...`; never edit the output.
+package: apigen
+output: apigen.gen.go
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true
+  embedded-spec: true
+output-options:
+  skip-prune: false
