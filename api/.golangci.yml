@@ -1,0 +1,59 @@
+# Go lint for the API (docs/coding-standards.md, API). Run: golangci-lint run ./...
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - gosec
+    - errorlint
+    - forbidigo
+    - depguard
+    - unused
+    - ineffassign
+  settings:
+    forbidigo:
+      forbid:
+        - pattern: ^fmt\.Print(f|ln)?$
+          msg: Log with log/slog (JSON handler); never print.
+        - pattern: ^print(ln)?$
+          msg: Log with log/slog (JSON handler); never print.
+    depguard:
+      rules:
+        no-log-package:
+          files:
+            - $all
+          deny:
+            - pkg: log$
+              desc: Use log/slog with the JSON handler, never the log package.
+    gosec:
+      excludes:
+        - G104 # errcheck covers unchecked errors.
+  exclusions:
+    generated: strict
+    rules:
+      - path: _test\.go
+        linters:
+          - gosec
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/danswater/mygeneology_1
+  exclusions:
+    generated: strict
+
+issues:
+  # Report every rule a line breaks, not only the first.
+  uniq-by-line: false
+  max-issues-per-linter: 0
+  max-same-issues: 0
