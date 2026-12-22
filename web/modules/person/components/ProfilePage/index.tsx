@@ -4,6 +4,7 @@ import { Avatar } from '@/components/Avatar';
 import { ButtonLink } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Icon } from '@/components/Icon';
+import { FamilyCard } from '@/modules/person/components/FamilyCard';
 import type { Person } from '@/modules/person/services';
 import { formatPartialDate, fullName } from '@/utils';
 
@@ -58,7 +59,7 @@ const styles = stylex.create({
   detail: { color: colors.inkMuted, display: 'block', fontSize: fontSize.small },
 });
 
-/** Who the person is: header and About list (E01-REQ-09). Empty fields are left out. */
+/** Who the person is: header, About list and Family card (E01-REQ-09, E01-REQ-20). Empty fields are left out. */
 export function ProfilePage({ person, isAdmin }: ProfilePageProps) {
   const name = fullName(person);
   const rows = aboutRows(person, isAdmin);
@@ -93,6 +94,7 @@ export function ProfilePage({ person, isAdmin }: ProfilePageProps) {
           </ul>
         </Card>
       ) : null}
+      <FamilyCard personId={person.id} family={person.family} isAdmin={isAdmin} />
     </>
   );
 }

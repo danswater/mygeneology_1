@@ -1,5 +1,6 @@
 import { OfflinePage } from '@/components/OfflinePage';
 import { pageData } from '@/lib/api/server';
+import { FamilyEntry } from '@/modules/family';
 import { fromPerson, isPhotoReason, PersonForm } from '@/modules/person';
 import { loadPerson } from '@/modules/person/services';
 
@@ -14,12 +15,15 @@ export default async function EditPerson({ params, searchParams }: EditPersonPro
   }
   const person = result.data;
   return (
-    <PersonForm
-      mode="edit"
-      personId={person.id}
-      initialValues={fromPerson(person)}
-      currentPhotoUrl={person.photo?.thumb}
-      photoRefused={isPhotoReason(photo) ? photo : undefined}
-    />
+    <>
+      <PersonForm
+        mode="edit"
+        personId={person.id}
+        initialValues={fromPerson(person)}
+        currentPhotoUrl={person.photo?.thumb}
+        photoRefused={isPhotoReason(photo) ? photo : undefined}
+      />
+      <FamilyEntry personId={person.id} />
+    </>
   );
 }

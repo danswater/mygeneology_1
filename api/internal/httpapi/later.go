@@ -25,26 +25,6 @@ func (s *Server) GetHiddenPeople(context.Context, apigen.GetHiddenPeopleRequestO
 	return nil, shared.ErrNotFound
 }
 
-// PostParentLinks is built in story S2.
-func (s *Server) PostParentLinks(context.Context, apigen.PostParentLinksRequestObject) (apigen.PostParentLinksResponseObject, error) {
-	return nil, shared.ErrNotFound
-}
-
-// DeleteParentLinksId is built in story S2.
-func (s *Server) DeleteParentLinksId(context.Context, apigen.DeleteParentLinksIdRequestObject) (apigen.DeleteParentLinksIdResponseObject, error) { //nolint:revive // generated name.
-	return nil, shared.ErrNotFound
-}
-
-// PatchParentLinksId is built in story S2.
-func (s *Server) PatchParentLinksId(context.Context, apigen.PatchParentLinksIdRequestObject) (apigen.PatchParentLinksIdResponseObject, error) { //nolint:revive // generated name.
-	return nil, shared.ErrNotFound
-}
-
-// GetPeople (search) is built in story S4.
-func (s *Server) GetPeople(context.Context, apigen.GetPeopleRequestObject) (apigen.GetPeopleResponseObject, error) {
-	return nil, shared.ErrNotFound
-}
-
 // DeletePeopleIdAccess is built in story S4.
 func (s *Server) DeletePeopleIdAccess(context.Context, apigen.DeletePeopleIdAccessRequestObject) (apigen.DeletePeopleIdAccessResponseObject, error) { //nolint:revive // generated name.
 	return nil, shared.ErrNotFound
@@ -67,20 +47,5 @@ func (s *Server) PutPeopleIdInvitation(context.Context, apigen.PutPeopleIdInvita
 
 // PostPeopleIdRestore is built in story S4.
 func (s *Server) PostPeopleIdRestore(context.Context, apigen.PostPeopleIdRestoreRequestObject) (apigen.PostPeopleIdRestoreResponseObject, error) { //nolint:revive // generated name.
-	return nil, shared.ErrNotFound
-}
-
-// PostSpouseLinks is built in story S2.
-func (s *Server) PostSpouseLinks(context.Context, apigen.PostSpouseLinksRequestObject) (apigen.PostSpouseLinksResponseObject, error) {
-	return nil, shared.ErrNotFound
-}
-
-// DeleteSpouseLinksId is built in story S2.
-func (s *Server) DeleteSpouseLinksId(context.Context, apigen.DeleteSpouseLinksIdRequestObject) (apigen.DeleteSpouseLinksIdResponseObject, error) { //nolint:revive // generated name.
-	return nil, shared.ErrNotFound
-}
-
-// PatchSpouseLinksId is built in story S2.
-func (s *Server) PatchSpouseLinksId(context.Context, apigen.PatchSpouseLinksIdRequestObject) (apigen.PatchSpouseLinksIdResponseObject, error) { //nolint:revive // generated name.
 	return nil, shared.ErrNotFound
 }

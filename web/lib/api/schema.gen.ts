@@ -131,7 +131,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search shown people by name (E01-REQ-40 to E01-REQ-42) */
+        /** Find people by name (E01-REQ-40 to E01-REQ-42). In S2 the admin only, for the family picker: a case-insensitive part of the first, middle, last or nickname; fewer than two letters finds nobody. Anyone else gets 404 not_found */
         get: {
             parameters: {
                 query: {
@@ -152,6 +152,8 @@ export interface paths {
                         "application/json": components["schemas"]["SearchResult"][];
                     };
                 };
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         put?: never;
@@ -556,7 +558,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Link parent and child (admin; E01-REQ-16, E01-REQ-18, E01-REQ-19; AD-4, AD-17) */
+        /** Link parent and child (admin; E01-REQ-16, E01-REQ-18, E01-REQ-19; AD-4, AD-17). A pair already linked changes nothing and returns 200 with the existing link, whatever kind is sent. 409 young_parent when the parent is younger than 12 at the child's birth; repeat with acknowledgeWarnings to save. 422 own_ancestor when the link makes a person their own ancestor; 422 invalid_field when a person is missing */
         post: {
             parameters: {
                 query?: never;
@@ -578,6 +580,15 @@ export interface paths {
                 };
             };
             responses: {
+                /** @description Already linked; the existing link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Link"];
+                    };
+                };
                 /** @description Linked */
                 201: {
                     headers: {
@@ -587,6 +598,7 @@ export interface paths {
                         "application/json": components["schemas"]["Link"];
                     };
                 };
+                404: components["responses"]["Error"];
                 409: components["responses"]["Error"];
                 422: components["responses"]["Error"];
             };
@@ -609,7 +621,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove a parent link (admin) */
+        /** Remove a parent link (admin). An unknown link gives 404 not_found */
         delete: {
             parameters: {
                 query?: never;
@@ -628,11 +640,12 @@ export interface paths {
                     };
                     content?: never;
                 };
+                404: components["responses"]["Error"];
             };
         };
         options?: never;
         head?: never;
-        /** Change the parent kind (admin) */
+        /** Change the parent kind (admin). An unknown link gives 404 not_found */
         patch: {
             parameters: {
                 query?: never;
@@ -655,8 +668,12 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["Link"];
+                    };
                 };
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         trace?: never;
@@ -670,7 +687,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Link spouses (admin; E01-REQ-17) */
+        /** Link spouses (admin; E01-REQ-17). A pair already linked, in either order, changes nothing and returns 200 with the existing link, whatever status is sent. 422 invalid_field when a person is linked as their own spouse or a person is missing */
         post: {
             parameters: {
                 query?: never;
@@ -690,6 +707,15 @@ export interface paths {
                 };
             };
             responses: {
+                /** @description Already linked; the existing link */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Link"];
+                    };
+                };
                 /** @description Linked */
                 201: {
                     headers: {
@@ -699,6 +725,8 @@ export interface paths {
                         "application/json": components["schemas"]["Link"];
                     };
                 };
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -719,7 +747,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove a spouse link (admin) */
+        /** Remove a spouse link (admin). An unknown link gives 404 not_found */
         delete: {
             parameters: {
                 query?: never;
@@ -738,11 +766,12 @@ export interface paths {
                     };
                     content?: never;
                 };
+                404: components["responses"]["Error"];
             };
         };
         options?: never;
         head?: never;
-        /** Change current or former (admin) */
+        /** Change current or former (admin). An unknown link gives 404 not_found */
         patch: {
             parameters: {
                 query?: never;
@@ -765,8 +794,12 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["Link"];
+                    };
                 };
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         trace?: never;
@@ -893,16 +926,26 @@ export interface components {
             /** Format: uri */
             thumb?: string;
         };
+        /** @description One close relative (AD-4). Parents and children carry the parent link's kind, spouses current or former, siblings full, half or step (derived from shared parents). The web builds the label from sex, relation and kind; the API never sends labels. */
         Kin: {
             /** Format: uuid */
             id: string;
+            /** @description For the initials avatar, as on the profile */
+            firstName: string;
+            /** @description For the initials avatar, as on the profile */
+            lastName?: string;
             /** @description Nickname */
             displayName: string;
             sex: components["schemas"]["Sex"];
             /** @enum {string} */
             relation: "parent" | "spouse" | "sibling" | "child";
             /** @enum {string} */
-            kind: "biological" | "adoptive" | "step" | "current" | "former";
+            kind: "biological" | "adoptive" | "step" | "current" | "former" | "full" | "half";
+            /**
+             * Format: uuid
+             * @description The parent or spouse link; absent for siblings
+             */
+            linkId?: string;
             photo?: components["schemas"]["Photo"];
         };
         /** @description Shaped for the viewer (AD-3). Absent fields are withheld or empty. */
@@ -924,6 +967,7 @@ export interface components {
             photo?: components["schemas"]["Photo"];
             /** @description True on a relative's own record */
             isViewer?: boolean;
+            /** @description Parents, spouses, siblings, then children (E01-REQ-20); within each group oldest first by the birth date parts both have, people without a birth year last, then by name. */
             family: components["schemas"]["Kin"][];
         };
         PersonInput: {
@@ -943,6 +987,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            firstName: string;
+            lastName?: string;
             nickname?: string;
             birthYear?: number;
             photo?: components["schemas"]["Photo"];
@@ -987,7 +1033,7 @@ export interface components {
         };
     };
     responses: {
-        /** @description Error codes: not_found, possible_duplicate, young_parent, own_ancestor, death_before_birth, photo_refused, email_in_use, email_not_sent, database_unavailable, invalid_field. invalid_field (422) means a missing or invalid field; details.field names it (S1). */
+        /** @description Error codes: not_found, possible_duplicate, young_parent, own_ancestor, death_before_birth, photo_refused, email_in_use, email_not_sent, database_unavailable, invalid_field. invalid_field (422) means a missing or invalid field; details.field names it (S1). young_parent (409) names the parent and their age at the child's birth in details { parentId, age } (S2). own_ancestor (422) has no details (S2). */
         Error: {
             headers: {
                 [name: string]: unknown;

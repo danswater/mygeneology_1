@@ -10,6 +10,8 @@ const (
 	CodeNotFound            = "not_found"
 	CodeInvalidField        = "invalid_field"
 	CodePossibleDuplicate   = "possible_duplicate"
+	CodeYoungParent         = "young_parent"
+	CodeOwnAncestor         = "own_ancestor"
 	CodeDeathBeforeBirth    = "death_before_birth"
 	CodePhotoRefused        = "photo_refused"
 	CodeDatabaseUnavailable = "database_unavailable"

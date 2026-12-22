@@ -54,6 +54,8 @@ const (
 	KinKindBiological KinKind = "biological"
 	KinKindCurrent    KinKind = "current"
 	KinKindFormer     KinKind = "former"
+	KinKindFull       KinKind = "full"
+	KinKindHalf       KinKind = "half"
 	KinKindStep       KinKind = "step"
 )
 
@@ -67,6 +69,10 @@ func (e KinKind) Valid() bool {
 	case KinKindCurrent:
 		return true
 	case KinKindFormer:
+		return true
+	case KinKindFull:
+		return true
+	case KinKindHalf:
 		return true
 	case KinKindStep:
 		return true
@@ -282,12 +288,21 @@ type HiddenPerson struct {
 	Name      *string             `json:"name,omitempty"`
 }
 
-// Kin defines model for Kin.
+// Kin One close relative (AD-4). Parents and children carry the parent link's kind, spouses current or former, siblings full, half or step (derived from shared parents). The web builds the label from sex, relation and kind; the API never sends labels.
 type Kin struct {
 	// DisplayName Nickname
-	DisplayName string             `json:"displayName"`
-	Id          openapi_types.UUID `json:"id"`
-	Kind        KinKind            `json:"kind"`
+	DisplayName string `json:"displayName"`
+
+	// FirstName For the initials avatar, as on the profile
+	FirstName string             `json:"firstName"`
+	Id        openapi_types.UUID `json:"id"`
+	Kind      KinKind            `json:"kind"`
+
+	// LastName For the initials avatar, as on the profile
+	LastName *string `json:"lastName,omitempty"`
+
+	// LinkId The parent or spouse link; absent for siblings
+	LinkId *openapi_types.UUID `json:"linkId,omitempty"`
 
 	// Photo Signed links, valid 1 hour (AD-18)
 	Photo    *Photo      `json:"photo,omitempty"`
@@ -332,10 +347,12 @@ type Person struct {
 	Death *PartialDate `json:"death,omitempty"`
 
 	// EffectiveLiving After the 110-year rule
-	EffectiveLiving *bool              `json:"effectiveLiving,omitempty"`
-	Family          []Kin              `json:"family"`
-	FirstName       string             `json:"firstName"`
-	Id              openapi_types.UUID `json:"id"`
+	EffectiveLiving *bool `json:"effectiveLiving,omitempty"`
+
+	// Family Parents, spouses, siblings, then children (E01-REQ-20); within each group oldest first by the birth date parts both have, people without a birth year last, then by name.
+	Family    []Kin              `json:"family"`
+	FirstName string             `json:"firstName"`
+	Id        openapi_types.UUID `json:"id"`
 
 	// IsViewer True on a relative's own record
 	IsViewer *bool   `json:"isViewer,omitempty"`
@@ -380,7 +397,9 @@ type Photo struct {
 // SearchResult defines model for SearchResult.
 type SearchResult struct {
 	BirthYear *int               `json:"birthYear,omitempty"`
+	FirstName string             `json:"firstName"`
 	Id        openapi_types.UUID `json:"id"`
+	LastName  *string            `json:"lastName,omitempty"`
 	Name      string             `json:"name"`
 	Nickname  *string            `json:"nickname,omitempty"`
 
@@ -520,16 +539,16 @@ type ServerInterface interface {
 	// PutMePerson Link the admin to her own person record
 	// (PUT /me/person)
 	PutMePerson(w http.ResponseWriter, r *http.Request)
-	// PostParentLinks Link parent and child (admin; E01-REQ-16, E01-REQ-18, E01-REQ-19; AD-4, AD-17)
+	// PostParentLinks Link parent and child (admin; E01-REQ-16, E01-REQ-18, E01-REQ-19; AD-4, AD-17). A pair already linked changes nothing and returns 200 with the existing link, whatever kind is sent. 409 young_parent when the parent is younger than 12 at the child's birth; repeat with acknowledgeWarnings to save. 422 own_ancestor when the link makes a person their own ancestor; 422 invalid_field when a person is missing
 	// (POST /parent-links)
 	PostParentLinks(w http.ResponseWriter, r *http.Request)
-	// DeleteParentLinksId Remove a parent link (admin)
+	// DeleteParentLinksId Remove a parent link (admin). An unknown link gives 404 not_found
 	// (DELETE /parent-links/{id})
 	DeleteParentLinksId(w http.ResponseWriter, r *http.Request, id Id)
-	// PatchParentLinksId Change the parent kind (admin)
+	// PatchParentLinksId Change the parent kind (admin). An unknown link gives 404 not_found
 	// (PATCH /parent-links/{id})
 	PatchParentLinksId(w http.ResponseWriter, r *http.Request, id Id)
-	// GetPeople Search shown people by name (E01-REQ-40 to E01-REQ-42)
+	// GetPeople Find people by name (E01-REQ-40 to E01-REQ-42). In S2 the admin only, for the family picker: a case-insensitive part of the first, middle, last or nickname; fewer than two letters finds nobody. Anyone else gets 404 not_found
 	// (GET /people)
 	GetPeople(w http.ResponseWriter, r *http.Request, params GetPeopleParams)
 	// PostPeople Add a person (admin; E01-REQ-09 to E01-REQ-13; AD-17). A missing or invalid field gives 422 invalid_field
@@ -565,13 +584,13 @@ type ServerInterface interface {
 	// PostSignInRequests Ask for an emailed sign-in link (E01-REQ-01, E01-REQ-03; AD-15)
 	// (POST /sign-in-requests)
 	PostSignInRequests(w http.ResponseWriter, r *http.Request)
-	// PostSpouseLinks Link spouses (admin; E01-REQ-17)
+	// PostSpouseLinks Link spouses (admin; E01-REQ-17). A pair already linked, in either order, changes nothing and returns 200 with the existing link, whatever status is sent. 422 invalid_field when a person is linked as their own spouse or a person is missing
 	// (POST /spouse-links)
 	PostSpouseLinks(w http.ResponseWriter, r *http.Request)
-	// DeleteSpouseLinksId Remove a spouse link (admin)
+	// DeleteSpouseLinksId Remove a spouse link (admin). An unknown link gives 404 not_found
 	// (DELETE /spouse-links/{id})
 	DeleteSpouseLinksId(w http.ResponseWriter, r *http.Request, id Id)
-	// PatchSpouseLinksId Change current or former (admin)
+	// PatchSpouseLinksId Change current or former (admin). An unknown link gives 404 not_found
 	// (PATCH /spouse-links/{id})
 	PatchSpouseLinksId(w http.ResponseWriter, r *http.Request, id Id)
 }
@@ -1376,6 +1395,20 @@ type PostParentLinksResponseObject interface {
 	VisitPostParentLinksResponse(w http.ResponseWriter) error
 }
 
+type PostParentLinks200JSONResponse Link
+
+func (response PostParentLinks200JSONResponse) VisitPostParentLinksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PostParentLinks201JSONResponse Link
 
 func (response PostParentLinks201JSONResponse) VisitPostParentLinksResponse(w http.ResponseWriter) error {
@@ -1390,12 +1423,26 @@ func (response PostParentLinks201JSONResponse) VisitPostParentLinksResponse(w ht
 	return err
 }
 
-type PostParentLinks409JSONResponse struct{ ErrorJSONResponse }
+type PostParentLinks404JSONResponse struct{ ErrorJSONResponse }
+
+func (response PostParentLinks404JSONResponse) VisitPostParentLinksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostParentLinks409JSONResponse Error
 
 func (response PostParentLinks409JSONResponse) VisitPostParentLinksResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1434,6 +1481,20 @@ func (response DeleteParentLinksId204Response) VisitDeleteParentLinksIdResponse(
 	return nil
 }
 
+type DeleteParentLinksId404JSONResponse struct{ ErrorJSONResponse }
+
+func (response DeleteParentLinksId404JSONResponse) VisitDeleteParentLinksIdResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PatchParentLinksIdRequestObject struct {
 	Id   Id `json:"id"`
 	Body *PatchParentLinksIdJSONRequestBody
@@ -1443,12 +1504,46 @@ type PatchParentLinksIdResponseObject interface {
 	VisitPatchParentLinksIdResponse(w http.ResponseWriter) error
 }
 
-type PatchParentLinksId200Response struct {
+type PatchParentLinksId200JSONResponse Link
+
+func (response PatchParentLinksId200JSONResponse) VisitPatchParentLinksIdResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
-func (response PatchParentLinksId200Response) VisitPatchParentLinksIdResponse(w http.ResponseWriter) error {
-	w.WriteHeader(200)
-	return nil
+type PatchParentLinksId404JSONResponse struct{ ErrorJSONResponse }
+
+func (response PatchParentLinksId404JSONResponse) VisitPatchParentLinksIdResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchParentLinksId422JSONResponse Error
+
+func (response PatchParentLinksId422JSONResponse) VisitPatchParentLinksIdResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type GetPeopleRequestObject struct {
@@ -1469,6 +1564,34 @@ func (response GetPeople200JSONResponse) VisitGetPeopleResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPeople404JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetPeople404JSONResponse) VisitGetPeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPeople422JSONResponse Error
+
+func (response GetPeople422JSONResponse) VisitGetPeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -1822,6 +1945,20 @@ type PostSpouseLinksResponseObject interface {
 	VisitPostSpouseLinksResponse(w http.ResponseWriter) error
 }
 
+type PostSpouseLinks200JSONResponse Link
+
+func (response PostSpouseLinks200JSONResponse) VisitPostSpouseLinksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PostSpouseLinks201JSONResponse Link
 
 func (response PostSpouseLinks201JSONResponse) VisitPostSpouseLinksResponse(w http.ResponseWriter) error {
@@ -1832,6 +1969,34 @@ func (response PostSpouseLinks201JSONResponse) VisitPostSpouseLinksResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostSpouseLinks404JSONResponse struct{ ErrorJSONResponse }
+
+func (response PostSpouseLinks404JSONResponse) VisitPostSpouseLinksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostSpouseLinks422JSONResponse Error
+
+func (response PostSpouseLinks422JSONResponse) VisitPostSpouseLinksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -1852,6 +2017,20 @@ func (response DeleteSpouseLinksId204Response) VisitDeleteSpouseLinksIdResponse(
 	return nil
 }
 
+type DeleteSpouseLinksId404JSONResponse struct{ ErrorJSONResponse }
+
+func (response DeleteSpouseLinksId404JSONResponse) VisitDeleteSpouseLinksIdResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PatchSpouseLinksIdRequestObject struct {
 	Id   Id `json:"id"`
 	Body *PatchSpouseLinksIdJSONRequestBody
@@ -1861,12 +2040,46 @@ type PatchSpouseLinksIdResponseObject interface {
 	VisitPatchSpouseLinksIdResponse(w http.ResponseWriter) error
 }
 
-type PatchSpouseLinksId200Response struct {
+type PatchSpouseLinksId200JSONResponse Link
+
+func (response PatchSpouseLinksId200JSONResponse) VisitPatchSpouseLinksIdResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
-func (response PatchSpouseLinksId200Response) VisitPatchSpouseLinksIdResponse(w http.ResponseWriter) error {
-	w.WriteHeader(200)
-	return nil
+type PatchSpouseLinksId404JSONResponse struct{ ErrorJSONResponse }
+
+func (response PatchSpouseLinksId404JSONResponse) VisitPatchSpouseLinksIdResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchSpouseLinksId422JSONResponse Error
+
+func (response PatchSpouseLinksId422JSONResponse) VisitPatchSpouseLinksIdResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 // StrictServerInterface represents all server handlers.
@@ -1886,16 +2099,16 @@ type StrictServerInterface interface {
 	// PutMePerson Link the admin to her own person record
 	// (PUT /me/person)
 	PutMePerson(ctx context.Context, request PutMePersonRequestObject) (PutMePersonResponseObject, error)
-	// PostParentLinks Link parent and child (admin; E01-REQ-16, E01-REQ-18, E01-REQ-19; AD-4, AD-17)
+	// PostParentLinks Link parent and child (admin; E01-REQ-16, E01-REQ-18, E01-REQ-19; AD-4, AD-17). A pair already linked changes nothing and returns 200 with the existing link, whatever kind is sent. 409 young_parent when the parent is younger than 12 at the child's birth; repeat with acknowledgeWarnings to save. 422 own_ancestor when the link makes a person their own ancestor; 422 invalid_field when a person is missing
 	// (POST /parent-links)
 	PostParentLinks(ctx context.Context, request PostParentLinksRequestObject) (PostParentLinksResponseObject, error)
-	// DeleteParentLinksId Remove a parent link (admin)
+	// DeleteParentLinksId Remove a parent link (admin). An unknown link gives 404 not_found
 	// (DELETE /parent-links/{id})
 	DeleteParentLinksId(ctx context.Context, request DeleteParentLinksIdRequestObject) (DeleteParentLinksIdResponseObject, error)
-	// PatchParentLinksId Change the parent kind (admin)
+	// PatchParentLinksId Change the parent kind (admin). An unknown link gives 404 not_found
 	// (PATCH /parent-links/{id})
 	PatchParentLinksId(ctx context.Context, request PatchParentLinksIdRequestObject) (PatchParentLinksIdResponseObject, error)
-	// GetPeople Search shown people by name (E01-REQ-40 to E01-REQ-42)
+	// GetPeople Find people by name (E01-REQ-40 to E01-REQ-42). In S2 the admin only, for the family picker: a case-insensitive part of the first, middle, last or nickname; fewer than two letters finds nobody. Anyone else gets 404 not_found
 	// (GET /people)
 	GetPeople(ctx context.Context, request GetPeopleRequestObject) (GetPeopleResponseObject, error)
 	// PostPeople Add a person (admin; E01-REQ-09 to E01-REQ-13; AD-17). A missing or invalid field gives 422 invalid_field
@@ -1931,13 +2144,13 @@ type StrictServerInterface interface {
 	// PostSignInRequests Ask for an emailed sign-in link (E01-REQ-01, E01-REQ-03; AD-15)
 	// (POST /sign-in-requests)
 	PostSignInRequests(ctx context.Context, request PostSignInRequestsRequestObject) (PostSignInRequestsResponseObject, error)
-	// PostSpouseLinks Link spouses (admin; E01-REQ-17)
+	// PostSpouseLinks Link spouses (admin; E01-REQ-17). A pair already linked, in either order, changes nothing and returns 200 with the existing link, whatever status is sent. 422 invalid_field when a person is linked as their own spouse or a person is missing
 	// (POST /spouse-links)
 	PostSpouseLinks(ctx context.Context, request PostSpouseLinksRequestObject) (PostSpouseLinksResponseObject, error)
-	// DeleteSpouseLinksId Remove a spouse link (admin)
+	// DeleteSpouseLinksId Remove a spouse link (admin). An unknown link gives 404 not_found
 	// (DELETE /spouse-links/{id})
 	DeleteSpouseLinksId(ctx context.Context, request DeleteSpouseLinksIdRequestObject) (DeleteSpouseLinksIdResponseObject, error)
-	// PatchSpouseLinksId Change current or former (admin)
+	// PatchSpouseLinksId Change current or former (admin). An unknown link gives 404 not_found
 	// (PATCH /spouse-links/{id})
 	PatchSpouseLinksId(ctx context.Context, request PatchSpouseLinksIdRequestObject) (PatchSpouseLinksIdResponseObject, error)
 }
@@ -2646,54 +2859,64 @@ func (sh *strictHandler) PatchSpouseLinksId(w http.ResponseWriter, r *http.Reque
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"HtoJidz9mlrnHeLx3Fh5/2H1YfXfAQA=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

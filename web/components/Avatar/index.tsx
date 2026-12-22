@@ -7,7 +7,8 @@ type AvatarProps = {
   /** Signed photo link, if the person has a photo. */
   photoUrl?: string;
   alt: string;
-  size?: 'profile' | 'row';
+  /** profile: 96 px round; row: 48 px round; tile: a square that fills a kin tile. */
+  size?: 'profile' | 'row' | 'tile';
   sx?: stylex.StyleXStyles;
 };
 
@@ -37,7 +38,20 @@ const styles = stylex.create({
     width: sizes.avatarProfile,
   },
   row: { fontSize: fontSize.body, height: sizes.avatarRow, width: sizes.avatarRow },
+  // DESIGN.md, Kin tile: a square photo or initials with the card radius.
+  tile: {
+    aspectRatio: '1',
+    borderColor: colors.hairline,
+    borderRadius: radii.md,
+    borderStyle: 'solid',
+    borderWidth: sizes.hairline,
+    boxSizing: 'border-box',
+    fontSize: fontSize.number,
+    width: '100%',
+  },
 });
+
+const SIZES = { profile: styles.profile, row: styles.row, tile: styles.tile };
 
 // One entry per index avatarColor returns (AVATAR_COLOR_COUNT).
 const palette = stylex.create({
@@ -55,7 +69,7 @@ const palette = stylex.create({
 
 /** A round photo, or two initials on the person's own colour. */
 export function Avatar({ person, photoUrl, alt, size = 'profile', sx }: AvatarProps) {
-  const sizeStyle = size === 'profile' ? styles.profile : styles.row;
+  const sizeStyle = SIZES[size];
   if (photoUrl) {
     // Signed links expire after an hour, so they skip Next.js image caching.
     // eslint-disable-next-line @next/next/no-img-element

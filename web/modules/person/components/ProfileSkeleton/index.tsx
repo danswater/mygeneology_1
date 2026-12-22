@@ -33,9 +33,11 @@ const styles = stylex.create({
   line: { height: fontSize.body, marginBlockStart: space.sm, width: '40%' },
   label: { height: fontSize.label, marginBlockEnd: space.sm, width: '25%' },
   row: { height: fontSize.body, marginBlockStart: space.sm, width: '70%' },
+  tiles: { display: 'grid', gap: space.sm, gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' },
+  tile: { aspectRatio: '1', borderRadius: radii.md },
 });
 
-/** Grey blocks in the shape of the profile header and About, while a person loads. */
+/** Grey blocks in the shape of the profile header, About and Family, while a person loads. */
 export function ProfileSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading">
@@ -50,6 +52,14 @@ export function ProfileSkeleton() {
         <div {...stylex.props(styles.block, styles.row)} />
         <div {...stylex.props(styles.block, styles.row)} />
         <div {...stylex.props(styles.block, styles.row)} />
+      </Card>
+      <Card>
+        <div {...stylex.props(styles.block, styles.label)} />
+        <div {...stylex.props(styles.tiles)}>
+          <div {...stylex.props(styles.block, styles.tile)} />
+          <div {...stylex.props(styles.block, styles.tile)} />
+          <div {...stylex.props(styles.block, styles.tile)} />
+        </div>
       </Card>
     </div>
   );
