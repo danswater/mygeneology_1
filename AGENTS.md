@@ -1,9 +1,9 @@
 <!-- bmad:context -->
-<!-- Verified 2026-12-20 against 46f0b06. Managed by bmad-project-context; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
+<!-- Verified 2026-12-23 against 74f2cf6. Managed by bmad-project-context; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
 
 ## MyGeneology
 
-A private family-tree website for one extended family. Next.js web service and Go API on Google Cloud Run (Singapore), with Supabase for Postgres, sign-in and photos. Planning lives in `_bmad-output/initiative-mygeneology-v1/`; tickets are GitHub Issues on danswater/mygeneology_1. No application code exists yet; story S1 (issue #2) creates the folder layout.
+A private family-tree website for one extended family. Next.js web service (`web/`) and Go API (`api/`) on Google Cloud Run (Singapore), with Supabase for Postgres, sign-in and photos; Playwright journeys live in `tests/`. Planning lives in `_bmad-output/initiative-mygeneology-v1/`; tickets are GitHub Issues on danswater/mygeneology_1.
 
 ## Policy
 
@@ -19,16 +19,20 @@ A private family-tree website for one extended family. Next.js web service and G
 ## Where things are
 
 - Before writing Go, TypeScript, React or StyleX, read `docs/coding-standards.md`.
+- Before adding or changing an API call, follow the backend pattern (rules BP-1 to BP-8 and the add-an-endpoint recipe): `_bmad-output/initiative-mygeneology-v1/decision-record-backend-pattern/decision-record-backend-pattern.md`.
 - Architecture decisions AD-1 to AD-14 and the full conventions table: `_bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md`.
 - Family record epic: tech design (AD-15 to AD-22) and `contract.yaml` in `_bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/arch-epic-family-record/`; screens in `EXPERIENCE.md` and `DESIGN.md` beside it.
 - Building a story? Its requirements and verification table are in its file under `tickets/epic-family-record/tickets/`; the GitHub issue mirrors it.
 
 ## Running and verifying
 
-- TODO (S1): Go 1.27.5 build, golangci-lint and `go test -race` commands for `api/`.
-- TODO (S1): Node 26 LTS web commands: lint, typecheck, Vitest 5.1.2.
-- TODO (S1): Playwright 1.66.0 end-to-end and privacy tests in `tests/`.
-- TODO (S1): goose 3.30.2 migrations; oapi-codegen 2.9.0 and openapi-typescript 7.13.0 generation.
+- Go 1.27.5, Node 26 and libvips 8.19 with HEIC support; Supabase CLI for the local stack.
+- On macOS, prefix Go builds and tests with `PKG_CONFIG_PATH=/opt/homebrew/opt/libarchive/lib/pkgconfig`; cgo cannot find libvips's libarchive otherwise.
+- Go integration tests skip silently without a database: run `supabase start`, then in `api/` `go tool goose -dir migrations postgres "postgresql://postgres:postgres@127.0.0.1:54322/postgres" up` and `TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres go test -race ./...`.
+- After changing `api/openapi.yaml`, run `go generate ./...` in `api/` and `npm run generate` in `web/`; CI fails on any diff in either generated file.
+- Before `npx playwright test` in `tests/`, stop any server on port 3000 or 18080; Playwright reuses it instead of building the current code.
+- Playwright truncates the local stack's people and admin; never point it at data you want to keep.
+- Run `npm install` in `web/` once per clone; it turns on the gitleaks pre-commit hook, which refuses every commit until gitleaks is installed.
 
 ## Conventions that differ from defaults
 
@@ -37,5 +41,9 @@ A private family-tree website for one extended family. Next.js web service and G
 - Style with StyleX only, using tokens from `web/app/tokens.stylex.ts`; no Tailwind, CSS modules or inline style objects.
 - Return API errors only as `{ "error": { "code", "message" } }`.
 - Use the PRD's nouns in code: person, relationship, relative, admin, fill-in link, submission, gap question.
+
+## Known pitfalls
+
+- A merged pull request closes its issue but leaves the `backlog` label, so the ticket board still reads the story as backlog; remove the label after merge.
 
 <!-- /bmad:context -->
