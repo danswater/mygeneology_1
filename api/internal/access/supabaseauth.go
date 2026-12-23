@@ -32,13 +32,38 @@ func (a *SupabaseAuth) EnsureUser(ctx context.Context, email string) error {
 	if status/100 == 2 {
 		return nil
 	}
-	var reply struct {
-		ErrorCode string `json:"error_code"`
-	}
-	if json.Unmarshal(body, &reply) == nil && reply.ErrorCode == "email_exists" {
+	if errorCode(body) == "email_exists" {
 		return nil
 	}
 	return fmt.Errorf("create auth user: status %d", status)
+}
+
+func errorCode(body []byte) string {
+	var reply struct {
+		ErrorCode string `json:"error_code"`
+	}
+	if json.Unmarshal(body, &reply) != nil {
+		return ""
+	}
+	return reply.ErrorCode
+}
+
+// Invite asks Supabase Auth to create the user and email the invitation
+// template (AD-15). A user who already exists, such as a relative invited again
+// or the admin inviting herself, gets the sign-in link email instead, since
+// Supabase sends invitations only to new users.
+func (a *SupabaseAuth) Invite(ctx context.Context, email string) error {
+	status, body, err := a.post(ctx, "/auth/v1/invite", map[string]any{"email": email})
+	if err != nil {
+		return err
+	}
+	if status/100 == 2 {
+		return nil
+	}
+	if errorCode(body) == "email_exists" {
+		return a.SendSignInLink(ctx, email)
+	}
+	return fmt.Errorf("send invitation: status %d", status)
 }
 
 // SendSignInLink asks Supabase Auth to email a sign-in link to an existing user.

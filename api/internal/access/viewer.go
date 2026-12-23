@@ -1,6 +1,7 @@
 // Package access works out who is asking (AD-12, AD-16): it verifies the
 // Supabase token, makes the first verified admin-email sign-in the admin
-// (E01-REQ-02), and sends sign-in links only to the admin email (AD-15).
+// (E01-REQ-02), invites relatives, and sends sign-in links only to the admin
+// email and to invited or signed-in relatives (AD-15).
 package access
 
 import (
@@ -20,7 +21,7 @@ import (
 // Role is what the viewer may do.
 type Role string
 
-// Roles. Relatives arrive in story S3.
+// Roles.
 const (
 	RoleAdmin    Role = "admin"
 	RoleRelative Role = "relative"
@@ -37,6 +38,12 @@ type Viewer struct {
 
 // IsAdmin reports whether the viewer is the admin.
 func (v Viewer) IsAdmin() bool { return v.Role == RoleAdmin }
+
+// IsRelative reports whether the viewer is an invited or signed-in relative.
+func (v Viewer) IsRelative() bool { return v.Role == RoleRelative && v.PersonID != nil }
+
+// IsSelf reports whether personID is the viewer's own person record.
+func (v Viewer) IsSelf(personID uuid.UUID) bool { return v.PersonID != nil && *v.PersonID == personID }
 
 // Claims are the verified parts of a Supabase access token.
 type Claims struct {
@@ -63,7 +70,9 @@ func NewService(pool *pgxpool.Pool, verifier TokenVerifier, adminEmail string) *
 }
 
 // Viewer verifies the token and returns the viewer. A missing or bad token, or
-// a user who is neither the admin nor a relative, gives shared.ErrNotFound.
+// a user who is neither the admin nor an invited or signed-in relative, gives
+// shared.ErrNotFound (INV-2). The rows are read again on every request, so a
+// change of access counts from the next request (AD-16).
 func (s *Service) Viewer(ctx context.Context, token string) (Viewer, error) {
 	if token == "" {
 		return Viewer{}, shared.ErrNotFound
@@ -99,6 +108,13 @@ func (s *Service) viewerForClaims(ctx context.Context, claims Claims) (Viewer, e
 			return Viewer{}, err
 		}
 	}
+	if !found {
+		// The admin email stays the admin even when a relative row holds it.
+		viewer, found, err = relativeByUser(ctx, q, claims)
+		if err != nil {
+			return Viewer{}, err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return Viewer{}, shared.DBError("commit viewer", err)
 	}
@@ -106,6 +122,22 @@ func (s *Service) viewerForClaims(ctx context.Context, claims Claims) (Viewer, e
 		return Viewer{}, shared.ErrNotFound
 	}
 	return viewer, nil
+}
+
+// relativeByUser finds the relative linked to the token's user, or links an
+// invited relative to it on their first verified sign-in (AD-16).
+func relativeByUser(ctx context.Context, q *accessdb.Queries, claims Claims) (Viewer, bool, error) {
+	personID, err := q.RelativeByAuthUser(ctx, &claims.UserID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		personID, err = q.ClaimRelative(ctx, accessdb.ClaimRelativeParams{AuthUserID: claims.UserID, Email: normalEmail(claims.Email)})
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Viewer{}, false, nil
+	}
+	if err != nil {
+		return Viewer{}, false, shared.DBError("select relative", err)
+	}
+	return Viewer{Role: RoleRelative, AuthUserID: claims.UserID, PersonID: &personID}, true, nil
 }
 
 // LinkAdminPerson records the admin's own person record. A missing person
@@ -129,6 +161,11 @@ func (s *Service) LinkAdminPerson(ctx context.Context, viewer Viewer, personID u
 
 func (s *Service) isAdminEmail(email string) bool {
 	return s.adminEmail != "" && strings.EqualFold(strings.TrimSpace(email), s.adminEmail)
+}
+
+// normalEmail is how relative stores an address: trimmed and lower-cased.
+func normalEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
 }
 
 func adminByUser(ctx context.Context, q *accessdb.Queries, userID uuid.UUID) (Viewer, bool, error) {

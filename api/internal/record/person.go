@@ -53,8 +53,9 @@ type Input struct {
 	AcknowledgeWarnings bool
 }
 
-// Person is a person shaped for the viewer (AD-3). In S1 only the admin reads
-// people, and she sees every field.
+// Person is a person shaped for the viewer (AD-3): a field the viewer may not
+// see is empty, and the API leaves it out. LivingStatus is empty for every
+// relative; IsViewer marks a relative's own record.
 type Person struct {
 	ID              uuid.UUID
 	FirstName       string
@@ -68,6 +69,7 @@ type Person struct {
 	EffectiveLiving bool
 	Address         Address
 	Photo           *PhotoLinks
+	IsViewer        bool
 	// Family is the person's close family, sorted for the Family card (E01-REQ-20).
 	Family []Kin
 }
@@ -148,11 +150,24 @@ func (s *Service) Update(ctx context.Context, viewer access.Viewer, id uuid.UUID
 	return s.Get(ctx, viewer, id)
 }
 
-// Get returns one person shaped for the viewer, with their close family and
-// signed photo links, all signed in one batch (AD-18).
-func (s *Service) Get(ctx context.Context, viewer access.Viewer, id uuid.UUID) (Person, error) {
+// Living reports whether a person counts as living after the 110-year rule
+// (AD-3), without loading family or photos. Admin only; access calls it before
+// an invitation.
+func (s *Service) Living(ctx context.Context, viewer access.Viewer, id uuid.UUID) (bool, error) {
 	if !viewer.IsAdmin() {
-		// Relatives read people from story S3, shaped by living-person privacy.
+		return false, shared.ErrNotFound
+	}
+	row, err := s.load(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	return row.person(s.now()).EffectiveLiving, nil
+}
+
+// Get returns one person shaped for the viewer (AD-3), with their close family
+// and signed photo links, all signed in one batch (AD-18).
+func (s *Service) Get(ctx context.Context, viewer access.Viewer, id uuid.UUID) (Person, error) {
+	if !viewer.IsAdmin() && !viewer.IsRelative() {
 		return Person{}, shared.ErrNotFound
 	}
 	row, err := s.load(ctx, id)
@@ -191,7 +206,32 @@ func (s *Service) Get(ctx context.Context, viewer access.Viewer, id uuid.UUID) (
 		}
 	}
 	person.Family = family
-	return person, nil
+	return shapeFor(viewer, person), nil
+}
+
+// shapeFor withholds what the viewer may not see (AD-3). The admin sees every
+// field (E01-REQ-30). A relative sees their own record in full (E01-REQ-28)
+// but no stored living status. For anyone else a relative sees only the city
+// and country of the address (INV-7) and, while the person counts as living,
+// only the birth year and its "about" mark (INV-1). A deceased person's dates
+// stay whole (E01-REQ-29).
+func shapeFor(viewer access.Viewer, p Person) Person {
+	if viewer.IsAdmin() {
+		return p
+	}
+	p.LivingStatus = ""
+	if viewer.IsSelf(p.ID) {
+		p.IsViewer = true
+		return p
+	}
+	p.Address.Line = ""
+	if p.EffectiveLiving {
+		if p.Birth != nil {
+			p.Birth = &shared.PartialDate{Year: p.Birth.Year, About: p.Birth.About}
+		}
+		p.Death = nil
+	}
+	return p
 }
 
 type personRow struct {

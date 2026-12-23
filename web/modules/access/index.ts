@@ -3,3 +3,4 @@ export * from './components/CheckEmailPage';
 export * from './components/SignInLayout';
 export * from './components/SignInLinkPage';
 export * from './components/SignInPage';
+export * from './components/InvitePage';

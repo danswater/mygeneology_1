@@ -94,13 +94,45 @@ func (f *fakeSignIn) Request(_ context.Context, _ string, email string) {
 	f.emails = append(f.emails, email)
 }
 
+// fakeInviter records invitation emails; fail makes the next sends fail.
+type fakeInviter struct {
+	mu   sync.Mutex
+	sent []string
+	fail bool
+}
+
+func (f *fakeInviter) Invite(_ context.Context, email string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.fail {
+		return errors.New("smtp refused")
+	}
+	f.sent = append(f.sent, email)
+	return nil
+}
+
+func (f *fakeInviter) setFail(fail bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fail = fail
+}
+
+func (f *fakeInviter) sentTo() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.sent...)
+}
+
 type harness struct {
-	t      *testing.T
-	pool   *pgxpool.Pool
-	server *httptest.Server
-	store  *fakeStore
-	signIn *fakeSignIn
-	admin  string
+	t       *testing.T
+	pool    *pgxpool.Pool
+	server  *httptest.Server
+	store   *fakeStore
+	signIn  *fakeSignIn
+	inviter *fakeInviter
+	viewers *access.Service
+	record  *record.Service
+	admin   string
 }
 
 func newHarness(t *testing.T) *harness {
@@ -114,15 +146,17 @@ func newHarnessWithPool(t *testing.T, pool *pgxpool.Pool) *harness {
 	store := &fakeStore{files: map[string][]byte{}}
 	signIn := &fakeSignIn{}
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	inviter := &fakeInviter{}
 	viewers := access.NewService(pool, fakeVerifier{}, adminEmail)
 	rec := record.NewService(pool, record.NewPhotos(store))
-	handler, err := httpapi.NewServer(viewers, signIn, rec, logger).Handler()
+	invitations := access.NewInvitations(viewers, rec, inviter, logger)
+	handler, err := httpapi.NewServer(viewers, invitations, signIn, rec, logger).Handler()
 	if err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	return &harness{t: t, pool: pool, server: server, store: store, signIn: signIn, admin: uuid.NewString() + "|" + adminEmail}
+	return &harness{t: t, pool: pool, server: server, store: store, signIn: signIn, inviter: inviter, viewers: viewers, record: rec, admin: uuid.NewString() + "|" + adminEmail}
 }
 
 type reply struct {

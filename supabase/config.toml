@@ -1,7 +1,7 @@
 # Local Supabase stack for development and automated tests (Supabase CLI 3.7.0).
 # The Singapore cloud project is configured by hand to match: sign-ups off,
 # Data API off, row level security on with no public policies, private
-# person-photos bucket, and the Magic Link template below (AD-2, AD-15).
+# person-photos bucket, and the Magic Link and Invite templates below (AD-2, AD-15).
 project_id = "mygeneology"
 
 [api]
@@ -75,6 +75,12 @@ otp_expiry = 3600
 [auth.email.template.magic_link]
 subject = "Your MyGeneology sign-in link"
 content_path = "./supabase/templates/magic_link.html"
+
+# Invitations (AD-15) open the same sign-in link page; the tap verifies the
+# link, so an email scanner can't spend it (AD-7).
+[auth.email.template.invite]
+subject = "You're invited to MyGeneology"
+content_path = "./supabase/templates/invite.html"
 
 [auth.sms]
 enabled = false

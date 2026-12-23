@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 
-type IconName = 'cake' | 'pin' | 'dove' | 'lock' | 'search' | 'me' | 'tree' | 'menu' | 'plus' | 'edit' | 'out' | 'cloud' | 'person';
+type IconName = 'cake' | 'pin' | 'dove' | 'lock' | 'search' | 'me' | 'tree' | 'menu' | 'plus' | 'edit' | 'out' | 'cloud' | 'person' | 'mail';
 
 type IconProps = { name: IconName; size?: number; sx?: stylex.StyleXStyles };
 
@@ -50,6 +50,12 @@ const PATHS: Record<IconName, React.ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
   edit: <path d="M4 20h4L19 9l-4-4L4 16z" />,
   out: <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11" />,
+  mail: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3 7 9 6 9-6" />
+    </>
+  ),
   cloud: <path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9zM4 4l16 16" />,
 };
 

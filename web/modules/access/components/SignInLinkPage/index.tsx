@@ -5,7 +5,7 @@ import { Card } from '@/components/Card';
 import { verifySignIn } from '@/modules/access/services/actions';
 import { SignInButton } from './SignInButton';
 
-type SignInLinkPageProps = { tokenHash?: string; isExpired: boolean };
+type SignInLinkPageProps = { tokenHash?: string; linkType: 'email' | 'invite'; isExpired: boolean };
 
 const styles = stylex.create({
   card: { margin: space.md, textAlign: 'center' },
@@ -13,7 +13,7 @@ const styles = stylex.create({
 });
 
 /** The emailed link opens this page; signing in waits for the tap (AD-7). */
-export function SignInLinkPage({ tokenHash, isExpired }: SignInLinkPageProps) {
+export function SignInLinkPage({ tokenHash, linkType, isExpired }: SignInLinkPageProps) {
   if (isExpired || !tokenHash) {
     return (
       <Card sx={styles.card}>
@@ -29,6 +29,7 @@ export function SignInLinkPage({ tokenHash, isExpired }: SignInLinkPageProps) {
       <p>Tap the button to finish signing in on this phone.</p>
       <form action={verifySignIn}>
         <input type="hidden" name="token_hash" value={tokenHash} />
+        <input type="hidden" name="type" value={linkType} />
         <SignInButton />
       </form>
     </Card>

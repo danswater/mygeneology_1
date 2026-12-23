@@ -337,7 +337,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Invite or re-invite a living person (admin; E01-REQ-04 to E01-REQ-06; AD-15) */
+        /**
+         * Invite or re-invite a living person (admin; E01-REQ-04 to E01-REQ-06; AD-15)
+         * @description The same address resends the invitation and keeps the access state. A new address replaces the saved one and sets the state back to invited; the old address then gets no sign-in link and its session ends (S3). A person who counts as deceased gives invalid_field with details.field "id".
+         */
         put: {
             parameters: {
                 query?: never;
@@ -365,6 +368,7 @@ export interface paths {
                         "application/json": components["schemas"]["Access"];
                     };
                 };
+                404: components["responses"]["Error"];
                 409: components["responses"]["Error"];
                 422: components["responses"]["Error"];
                 502: components["responses"]["Error"];
@@ -407,6 +411,7 @@ export interface paths {
                         "application/json": components["schemas"]["Access"];
                     };
                 };
+                404: components["responses"]["Error"];
             };
         };
         put?: never;
@@ -948,7 +953,7 @@ export interface components {
             linkId?: string;
             photo?: components["schemas"]["Photo"];
         };
-        /** @description Shaped for the viewer (AD-3). Absent fields are withheld or empty. */
+        /** @description Shaped for the viewer (AD-3). Absent fields are withheld or empty. A relative sees their own record in full. For anyone else a relative gets address with city and country only (INV-7) and, while effectiveLiving, birth with year and about only and no death (INV-1). */
         Person: {
             /** Format: uuid */
             id: string;
@@ -959,7 +964,7 @@ export interface components {
             sex: components["schemas"]["Sex"];
             birth?: components["schemas"]["PartialDate"];
             death?: components["schemas"]["PartialDate"];
-            /** @description Admin only */
+            /** @description Admin only; absent for every relative */
             livingStatus?: components["schemas"]["LivingStatus"];
             /** @description After the 110-year rule */
             effectiveLiving?: boolean;
@@ -1033,7 +1038,7 @@ export interface components {
         };
     };
     responses: {
-        /** @description Error codes: not_found, possible_duplicate, young_parent, own_ancestor, death_before_birth, photo_refused, email_in_use, email_not_sent, database_unavailable, invalid_field. invalid_field (422) means a missing or invalid field; details.field names it (S1). young_parent (409) names the parent and their age at the child's birth in details { parentId, age } (S2). own_ancestor (422) has no details (S2). */
+        /** @description Error codes: not_found, possible_duplicate, young_parent, own_ancestor, death_before_birth, photo_refused, email_in_use, email_not_sent, database_unavailable, invalid_field. invalid_field (422) means a missing or invalid field; details.field names it (S1). young_parent (409) names the parent and their age at the child's birth in details { parentId, age } (S2). own_ancestor (422) has no details (S2). email_in_use (409) names the relative holding the address in details.personId (S3). email_not_sent (502) means the invitation is saved but its email failed (S3). */
         Error: {
             headers: {
                 [name: string]: unknown;

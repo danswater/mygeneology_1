@@ -30,18 +30,8 @@ func (s *Server) DeletePeopleIdAccess(context.Context, apigen.DeletePeopleIdAcce
 	return nil, shared.ErrNotFound
 }
 
-// GetPeopleIdAccess is built in story S3.
-func (s *Server) GetPeopleIdAccess(context.Context, apigen.GetPeopleIdAccessRequestObject) (apigen.GetPeopleIdAccessResponseObject, error) { //nolint:revive // generated name.
-	return nil, shared.ErrNotFound
-}
-
 // PostPeopleIdHide is built in story S4.
 func (s *Server) PostPeopleIdHide(context.Context, apigen.PostPeopleIdHideRequestObject) (apigen.PostPeopleIdHideResponseObject, error) { //nolint:revive // generated name.
-	return nil, shared.ErrNotFound
-}
-
-// PutPeopleIdInvitation is built in story S3.
-func (s *Server) PutPeopleIdInvitation(context.Context, apigen.PutPeopleIdInvitationRequestObject) (apigen.PutPeopleIdInvitationResponseObject, error) { //nolint:revive // generated name.
 	return nil, shared.ErrNotFound
 }
 
