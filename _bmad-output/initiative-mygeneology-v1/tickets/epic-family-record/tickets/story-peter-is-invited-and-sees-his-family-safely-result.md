@@ -1,6 +1,6 @@
 ---
 title: "Peter is invited and sees his family safely"
-type: story
+type: feature
 ticket: "3"
 created: "2026-12-24"
 status: built
