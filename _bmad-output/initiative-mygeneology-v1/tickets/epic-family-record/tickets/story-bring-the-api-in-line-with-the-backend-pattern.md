@@ -11,7 +11,7 @@ hitl: false
 risk: low
 tracker_id: "12"
 remote: "https://github.com/danswater/mygeneology_1/issues/12"
-tracker_status: backlog
+tracker_status: done
 ---
 
 # Bring the API in line with the backend pattern

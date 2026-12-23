@@ -13,7 +13,7 @@ hitl: true
 risk: high
 tracker_id: "4"
 remote: "https://github.com/danswater/mygeneology_1/issues/4"
-tracker_status: in-progress
+tracker_status: done
 ---
 
 # Peter is invited and sees his family safely
