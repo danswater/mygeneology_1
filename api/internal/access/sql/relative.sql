@@ -16,6 +16,11 @@ returning person_id;
 -- name: CanSignIn :one
 select exists (select 1 from relative where email = $1 and status in ('invited', 'active'));
 
+-- Invitations for one person take turns, so two at once cannot both find no
+-- relative row and both insert one. Held until the transaction ends.
+-- name: LockInvitation :exec
+select pg_advisory_xact_lock(hashtextextended('relative:' || sqlc.arg(person_id)::uuid::text, 0));
+
 -- name: RelativeByPerson :one
 select email, status, invited_at from relative where person_id = $1;
 

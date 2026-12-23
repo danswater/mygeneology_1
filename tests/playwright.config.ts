@@ -35,6 +35,8 @@ export default defineConfig({
         SUPABASE_URL: s.API_URL,
         SUPABASE_SECRET_KEY: s.SECRET_KEY,
         ADMIN_EMAIL,
+        // The tests sign in many times a minute; production keeps the limits.
+        SIGN_IN_THROTTLE: 'off',
         PKG_CONFIG_PATH: process.env.PKG_CONFIG_PATH ?? '',
       },
     },

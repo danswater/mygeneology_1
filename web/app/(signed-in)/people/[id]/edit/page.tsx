@@ -1,7 +1,7 @@
-import { NotAvailablePage } from '@/components/NotAvailablePage';
 import { OfflinePage } from '@/components/OfflinePage';
 import { pageData } from '@/lib/api/server';
-import { loadViewer } from '@/modules/access/services';
+import { AdminRefusal } from '@/modules/access';
+import { loadAdminViewer } from '@/modules/access/services';
 import { FamilyEntry } from '@/modules/family';
 import { fromPerson, isPhotoReason, PersonForm } from '@/modules/person';
 import { loadPerson } from '@/modules/person/services';
@@ -11,12 +11,9 @@ type EditPersonProps = { params: Promise<{ id: string }>; searchParams: Promise<
 export default async function EditPerson({ params, searchParams }: EditPersonProps) {
   const { id } = await params;
   const { photo } = await searchParams;
-  const viewer = await pageData(loadViewer);
-  if (viewer.kind === 'offline') {
-    return <OfflinePage />;
-  }
-  if (viewer.data?.role !== 'admin') {
-    return <NotAvailablePage />;
+  const admin = await loadAdminViewer();
+  if (admin.kind !== 'admin') {
+    return <AdminRefusal reason={admin.kind} />;
   }
   const result = await pageData(() => loadPerson(id));
   if (result.kind === 'offline') {

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -214,12 +215,14 @@ func (s *Service) Get(ctx context.Context, viewer access.Viewer, id uuid.UUID) (
 // but no stored living status. For anyone else a relative sees only the city
 // and country of the address (INV-7) and, while the person counts as living,
 // only the birth year and its "about" mark (INV-1). A deceased person's dates
-// stay whole (E01-REQ-29).
+// stay whole (E01-REQ-29). The family is ordered for a relative by birth year
+// only (familyForRelative).
 func shapeFor(viewer access.Viewer, p Person) Person {
 	if viewer.IsAdmin() {
 		return p
 	}
 	p.LivingStatus = ""
+	p.Family = familyForRelative(p.Family)
 	if viewer.IsSelf(p.ID) {
 		p.IsViewer = true
 		return p
@@ -232,6 +235,21 @@ func shapeFor(viewer access.Viewer, p Person) Person {
 		p.Death = nil
 	}
 	return p
+}
+
+// familyForRelative orders kin for a relative by birth year and its "about"
+// mark only, so the order of two kin born in the same year never reveals a
+// month or day the relative may not see (INV-1). Kin birth dates are not sent,
+// so trimming them changes only the order.
+func familyForRelative(kin []Kin) []Kin {
+	out := slices.Clone(kin)
+	for i := range out {
+		if out[i].Birth != nil {
+			out[i].Birth = &shared.PartialDate{Year: out[i].Birth.Year, About: out[i].Birth.About}
+		}
+	}
+	SortFamily(out)
+	return out
 }
 
 type personRow struct {

@@ -99,7 +99,7 @@ func (s *Service) viewerForClaims(ctx context.Context, claims Claims) (Viewer, e
 	if !found && s.isAdminEmail(claims.Email) {
 		// The first verified sign-in with the admin email becomes the admin.
 		// The single-row constraint means two first sign-ins cannot both win.
-		err = q.InsertAdmin(ctx, accessdb.InsertAdminParams{AuthUserID: claims.UserID, Email: strings.ToLower(claims.Email)})
+		err = q.InsertAdmin(ctx, accessdb.InsertAdminParams{AuthUserID: claims.UserID, Email: normalEmail(claims.Email)})
 		if err != nil {
 			return Viewer{}, shared.DBError("insert app_admin", err)
 		}
@@ -108,7 +108,13 @@ func (s *Service) viewerForClaims(ctx context.Context, claims Claims) (Viewer, e
 			return Viewer{}, err
 		}
 	}
-	if !found {
+	if found {
+		// The admin may have invited her own person record. Her sign-in signs
+		// that invitation in too, so its access card reads signed in.
+		if _, err := q.ClaimRelative(ctx, accessdb.ClaimRelativeParams{AuthUserID: claims.UserID, Email: normalEmail(claims.Email)}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return Viewer{}, shared.DBError("claim admin relative", err)
+		}
+	} else {
 		// The admin email stays the admin even when a relative row holds it.
 		viewer, found, err = relativeByUser(ctx, q, claims)
 		if err != nil {
@@ -130,6 +136,11 @@ func relativeByUser(ctx context.Context, q *accessdb.Queries, claims Claims) (Vi
 	personID, err := q.RelativeByAuthUser(ctx, &claims.UserID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		personID, err = q.ClaimRelative(ctx, accessdb.ClaimRelativeParams{AuthUserID: claims.UserID, Email: normalEmail(claims.Email)})
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		// A request racing this one may have just claimed the row for the
+		// same user; this new statement sees that claim.
+		personID, err = q.RelativeByAuthUser(ctx, &claims.UserID)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Viewer{}, false, nil
@@ -160,7 +171,13 @@ func (s *Service) LinkAdminPerson(ctx context.Context, viewer Viewer, personID u
 }
 
 func (s *Service) isAdminEmail(email string) bool {
-	return s.adminEmail != "" && strings.EqualFold(strings.TrimSpace(email), s.adminEmail)
+	return isAdminEmail(s.adminEmail, email)
+}
+
+// isAdminEmail reports whether email is the configured admin email, ignoring
+// letter case and surrounding spaces. No admin email matches nothing.
+func isAdminEmail(adminEmail, email string) bool {
+	return adminEmail != "" && strings.EqualFold(strings.TrimSpace(email), adminEmail)
 }
 
 // normalEmail is how relative stores an address: trimmed and lower-cased.

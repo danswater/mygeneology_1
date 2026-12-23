@@ -70,6 +70,17 @@ func (q *Queries) InsertRelative(ctx context.Context, arg InsertRelativeParams) 
 	return err
 }
 
+const lockInvitation = `-- name: LockInvitation :exec
+select pg_advisory_xact_lock(hashtextextended('relative:' || $1::uuid::text, 0))
+`
+
+// Invitations for one person take turns, so two at once cannot both find no
+// relative row and both insert one. Held until the transaction ends.
+func (q *Queries) LockInvitation(ctx context.Context, personID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockInvitation, personID)
+	return err
+}
+
 const relativeByAuthUser = `-- name: RelativeByAuthUser :one
 
 select person_id from relative

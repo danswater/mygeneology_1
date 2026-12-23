@@ -52,6 +52,13 @@ describe('InviteForm', () => {
     expect((screen.getByLabelText("Peter's email") as HTMLInputElement).value).toBe('peter@example.com');
   });
 
+  it('E01-REQ-32: keeps the typed address when the record is offline', async () => {
+    sendInvitation.mockResolvedValue({ kind: 'offline', email: 'peter.new@example.com' });
+    render(<InviteForm personId={PETER} firstName="Peter" savedEmail="peter@example.com" />);
+    await submit('peter.new@example.com');
+    await waitFor(() => expect((screen.getByLabelText("Peter's email") as HTMLInputElement).value).toBe('peter.new@example.com'));
+  });
+
   it('fills in the address already saved', () => {
     render(<InviteForm personId={PETER} firstName="Peter" savedEmail="peter@example.com" />);
     expect((screen.getByLabelText("Peter's email") as HTMLInputElement).value).toBe('peter@example.com');

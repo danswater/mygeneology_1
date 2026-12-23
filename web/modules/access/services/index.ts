@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import { api, ApiError, unwrap } from '@/lib/api/server';
+import { api, ApiError, pageData, unwrap } from '@/lib/api/server';
 import type { components } from '@/lib/api';
 
 export type Viewer = components['schemas']['Viewer'];
@@ -22,6 +22,22 @@ export const loadViewer = cache(async (): Promise<Viewer | undefined> => {
     throw error;
   }
 });
+
+/** The admin viewer, or why an admin page is refused: the record is offline, or the viewer is not the admin. */
+export type AdminViewer = { kind: 'admin'; viewer: Viewer } | { kind: AdminRefusalReason };
+export type AdminRefusalReason = 'offline' | 'notAdmin';
+
+/** Checks that the signed-in viewer is the admin, for the admin-only pages. */
+export async function loadAdminViewer(): Promise<AdminViewer> {
+  const result = await pageData(loadViewer);
+  if (result.kind === 'offline') {
+    return { kind: 'offline' };
+  }
+  if (result.data?.role !== 'admin') {
+    return { kind: 'notAdmin' };
+  }
+  return { kind: 'admin', viewer: result.data };
+}
 
 /** One person's access state, for the admin's Invite and access screen. */
 export async function loadAccess(personId: string): Promise<Access> {
