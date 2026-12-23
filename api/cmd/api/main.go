@@ -30,7 +30,14 @@ type config struct {
 	secretKey         string
 	jwksURL           string
 	adminEmail        string
+	// noSignInThrottle is SIGN_IN_THROTTLE=off, for the local end-to-end tests only.
+	noSignInThrottle bool
 }
+
+// signInMinReply is the shortest time a sign-in request takes, so its timing
+// does not tell who is in the family record (AD-15). It covers the Supabase
+// calls a relative's link makes.
+const signInMinReply = 2 * time.Second
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
@@ -74,7 +81,7 @@ func run(logger *slog.Logger) error {
 	store := record.NewSupabaseStorage(cfg.supabaseURL, cfg.supabasePublicURL, cfg.secretKey, "person-photos", httpClient)
 	rec := record.NewService(pool, record.NewPhotos(store))
 	invitations := access.NewInvitations(viewers, rec, auth, logger)
-	signIn := access.NewSignIn(auth, invitations, cfg.adminEmail, logger)
+	signIn := access.NewSignIn(auth, invitations, cfg.adminEmail, access.SignInLimits{MinReply: signInMinReply, NoThrottle: cfg.noSignInThrottle}, logger)
 
 	handler, err := httpapi.NewServer(viewers, invitations, signIn, rec, logger).Handler()
 	if err != nil {
@@ -115,6 +122,7 @@ func loadConfig() (config, error) {
 		secretKey:         os.Getenv("SUPABASE_SECRET_KEY"),
 		jwksURL:           os.Getenv("SUPABASE_JWKS_URL"),
 		adminEmail:        os.Getenv("ADMIN_EMAIL"),
+		noSignInThrottle:  os.Getenv("SIGN_IN_THROTTLE") == "off",
 	}
 	var missing []string
 	for name, value := range map[string]string{

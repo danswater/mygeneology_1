@@ -117,6 +117,12 @@ func TestPrivacyForEveryViewer(t *testing.T) {
 	}{
 		{name: "admin on Lola", token: h.admin, id: f.medy, wantBirth: full, wantAddress: street, wantStatus: true},
 		{name: "admin on Lolo Ando", token: h.admin, id: f.ando, wantBirth: full, wantDeath: full, wantAddress: street, wantStatus: true},
+		{name: "admin on Richard", token: h.admin, id: f.richard, wantBirth: full, wantAddress: street, wantStatus: true},
+		{name: "admin on Ana, year only stored", token: h.admin, id: f.ana, wantBirth: yearOnly, wantStatus: true},
+		{name: "admin on Peter", token: h.admin, id: f.peter, wantBirth: full, wantAddress: street, wantStatus: true},
+		{name: "admin on Rosa", token: h.admin, id: f.rosa, wantBirth: full, wantStatus: true},
+		{name: "admin on Ben", token: h.admin, id: f.ben, wantBirth: full, wantStatus: true},
+		{name: "admin on Lito", token: h.admin, id: f.lito, wantStatus: true},
 		{name: "E01-REQ-28 Peter on himself", token: peter, id: f.peter, wantBirth: full, wantAddress: street, wantSelf: true},
 		{name: "INV-1, INV-7 Peter on Lola", token: peter, id: f.medy, wantBirth: yearOnly, wantAddress: cityOnly, mustNotHave: []string{"Gallares", `"month"`, `"day"`, "null"}},
 		{name: "INV-1, INV-7 Peter on Richard", token: peter, id: f.richard, wantBirth: yearOnly, wantAddress: cityOnly, mustNotHave: []string{"Gallares", "null"}},
@@ -171,7 +177,7 @@ func TestPrivacyForEveryViewer(t *testing.T) {
 
 	// INV-2: a signed-in stranger and a visitor with no token get nothing.
 	for name, token := range map[string]string{"stranger": stranger, "no token": ""} {
-		for _, id := range []string{f.medy, f.peter, f.ando} {
+		for _, id := range []string{f.ando, f.medy, f.richard, f.ana, f.peter, f.rosa, f.ben, f.lito} {
 			status, _, body := h.raw("/people/"+id, token)
 			if status != 404 || !slices.Equal(keys(body), []string{"error"}) {
 				t.Errorf("%s on %s: %d %v, want 404 with only an error", name, id, status, body)

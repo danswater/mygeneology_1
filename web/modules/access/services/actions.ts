@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { api, ApiError, isOffline, unwrap } from '@/lib/api/server';
 import { logger } from '@/lib/logger';
 import { createSupabaseServer } from '@/lib/supabase';
+import { fullName } from '@/utils';
 
 /**
  * Sends the sign-in request to the Go API, which decides whether to email a
@@ -49,7 +50,7 @@ export type InviteResult =
   | { kind: 'inUse'; holderId: string; holderName: string; email: string }
   | { kind: 'notSent'; email: string }
   | { kind: 'refused'; message: string; email: string }
-  | { kind: 'offline' };
+  | { kind: 'offline'; email: string };
 
 /**
  * Sends or resends an invitation from the Invite and access screen
@@ -77,7 +78,7 @@ async function toInviteResult(personId: string, email: string, error: unknown): 
     return { kind: 'notSent', email };
   }
   if (isOffline(error)) {
-    return { kind: 'offline' };
+    return { kind: 'offline', email };
   }
   if (!(error instanceof ApiError)) {
     throw error;
@@ -86,6 +87,10 @@ async function toInviteResult(personId: string, email: string, error: unknown): 
   if (error.code === 'email_in_use') {
     const holderId = String(error.details.personId ?? '');
     return { kind: 'inUse', holderId, holderName: await holderName(holderId), email };
+  }
+  if (error.code === 'invalid_field' && error.details.field === 'id') {
+    // The person stopped counting as living after this screen opened (E01-OQ-5).
+    return { kind: 'refused', message: 'Only a living person can be invited.', email };
   }
   if (error.code === 'invalid_field') {
     return { kind: 'refused', message: 'Check the email address.', email };
@@ -99,5 +104,5 @@ async function holderName(holderId: string): Promise<string> {
   if (!reply.data) {
     return 'Another relative';
   }
-  return [reply.data.firstName, reply.data.lastName].filter(Boolean).join(' ');
+  return fullName(reply.data);
 }

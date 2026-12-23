@@ -972,7 +972,7 @@ export interface components {
             photo?: components["schemas"]["Photo"];
             /** @description True on a relative's own record */
             isViewer?: boolean;
-            /** @description Parents, spouses, siblings, then children (E01-REQ-20); within each group oldest first by the birth date parts both have, people without a birth year last, then by name. */
+            /** @description Parents, spouses, siblings, then children (E01-REQ-20); within each group oldest first by the birth date parts both have, people without a birth year last, then by name. For a relative only the birth year and its "about" mark count, so the order never reveals a month or day the relative may not see (INV-1). */
             family: components["schemas"]["Kin"][];
         };
         PersonInput: {

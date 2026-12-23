@@ -125,6 +125,9 @@ func (i *Invitations) save(ctx context.Context, personID uuid.UUID, email string
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := i.service.q.WithTx(tx)
+	if err := q.LockInvitation(ctx, personID); err != nil {
+		return shared.DBError("lock invitation", err)
+	}
 
 	holder, err := q.EmailHolder(ctx, email)
 	switch {

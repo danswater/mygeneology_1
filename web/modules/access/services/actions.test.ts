@@ -41,16 +41,16 @@ describe('sendInvitation', () => {
 
   it('E01-REQ-32: a 503 database_unavailable reply reads as offline', async () => {
     put.mockResolvedValue(failure(503, 'database_unavailable'));
-    expect(await sendInvitation({ kind: 'idle' }, form('peter@example.com'))).toEqual({ kind: 'offline' });
+    expect(await sendInvitation({ kind: 'idle' }, form('peter@example.com'))).toEqual({ kind: 'offline', email: 'peter@example.com' });
   });
 
   it('E01-REQ-05: email_in_use names the holder and keeps the typed address', async () => {
     put.mockResolvedValue(failure(409, 'email_in_use', { personId: GRACE }));
-    get.mockResolvedValue({ data: { firstName: 'Grace', lastName: 'Lim' }, response: new Response(null, { status: 200 }) });
+    get.mockResolvedValue({ data: { firstName: 'Grace', middleName: 'Ann', lastName: 'Lim' }, response: new Response(null, { status: 200 }) });
     expect(await sendInvitation({ kind: 'idle' }, form('grace@example.com'))).toEqual({
       kind: 'inUse',
       holderId: GRACE,
-      holderName: 'Grace Lim',
+      holderName: 'Grace Ann Lim',
       email: 'grace@example.com',
     });
   });
@@ -58,5 +58,23 @@ describe('sendInvitation', () => {
   it('E01-REQ-04: a sent invitation reports the address', async () => {
     put.mockResolvedValue({ data: { status: 'invited', email: 'peter@example.com' }, response: new Response(null, { status: 200 }) });
     expect(await sendInvitation({ kind: 'idle' }, form(' Peter@Example.com '))).toEqual({ kind: 'sent', email: 'peter@example.com' });
+  });
+
+  it('E01-OQ-5: a person who stopped counting as living is refused as such, not as a bad address', async () => {
+    put.mockResolvedValue(failure(422, 'invalid_field', { field: 'id' }));
+    expect(await sendInvitation({ kind: 'idle' }, form('peter@example.com'))).toEqual({
+      kind: 'refused',
+      message: 'Only a living person can be invited.',
+      email: 'peter@example.com',
+    });
+  });
+
+  it('a refused address asks to check it', async () => {
+    put.mockResolvedValue(failure(422, 'invalid_field', { field: 'email' }));
+    expect(await sendInvitation({ kind: 'idle' }, form('peter@example'))).toEqual({
+      kind: 'refused',
+      message: 'Check the email address.',
+      email: 'peter@example',
+    });
   });
 });

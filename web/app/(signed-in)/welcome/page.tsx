@@ -1,20 +1,14 @@
 import { redirect } from 'next/navigation';
-import { NotAvailablePage } from '@/components/NotAvailablePage';
-import { OfflinePage } from '@/components/OfflinePage';
-import { pageData } from '@/lib/api/server';
-import { AddYourselfFirst } from '@/modules/access';
-import { landingPath, loadViewer } from '@/modules/access/services';
+import { AddYourselfFirst, AdminRefusal } from '@/modules/access';
+import { landingPath, loadAdminViewer } from '@/modules/access/services';
 
 export default async function Welcome() {
-  const result = await pageData(loadViewer);
-  if (result.kind === 'offline') {
-    return <OfflinePage />;
+  const admin = await loadAdminViewer();
+  if (admin.kind !== 'admin') {
+    return <AdminRefusal reason={admin.kind} />;
   }
-  if (result.data?.role !== 'admin') {
-    return <NotAvailablePage />;
-  }
-  if (result.data.personId) {
-    redirect(landingPath(result.data));
+  if (admin.viewer.personId) {
+    redirect(landingPath(admin.viewer));
   }
   return <AddYourselfFirst />;
 }

@@ -10,6 +10,8 @@ import { ADMIN_EMAIL, API_URL } from '../support/stack';
 test.describe.configure({ mode: 'serial' });
 
 const PETER_EMAIL = 'peter@example.test';
+const PETER_NEW_EMAIL = 'peter.new@example.test';
+const MIA_EMAIL = 'mia@example.test';
 const LOCK = 'Full birth date is private while living';
 
 let admin: Page;
@@ -111,7 +113,9 @@ test('E01-REQ-04, Access card: the admin invites Peter from his profile and one 
   await admin.getByRole('button', { name: 'Send invitation' }).click();
   await expect(admin.getByRole('status').filter({ hasText: 'Invitation sent' })).toHaveText(`Invitation sent to ${PETER_EMAIL}.`);
   await expect(admin.getByText("Peter is invited and hasn't signed in yet.")).toBeVisible();
-  await expect(admin.getByText(`Invited as ${PETER_EMAIL} on`)).toBeVisible();
+  // The date is today's in the admin's own time zone, filled in by the browser.
+  const today = await admin.evaluate(() => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }));
+  await expect(admin.getByText(`Invited as ${PETER_EMAIL} on ${today}.`)).toBeVisible();
 
   const link = await newSignInLink(PETER_EMAIL, known, 10_000);
   expect(link).toContain('type=invite');
@@ -121,16 +125,20 @@ test('E01-REQ-04, Access card: the admin invites Peter from his profile and one 
 });
 
 test('AD-15: Mia, invited but never opening her invitation, asks for a link on the sign-in page and gets one', async ({ browser, contextOptions }) => {
+  const known = new Set((await messagesTo(MIA_EMAIL)).map((m) => m.ID));
   await admin.goto(`/people/${ids.mia}/invite`);
-  await admin.getByLabel("Mia's email").fill('mia@example.test');
+  await admin.getByLabel("Mia's email").fill(MIA_EMAIL);
   await admin.getByRole('button', { name: 'Send invitation' }).click();
   await expect(admin.getByRole('status').filter({ hasText: 'Invitation sent' })).toBeVisible();
+  // Her invitation email arrives first and is ignored, so the link she signs
+  // in with can only come from the sign-in page.
+  expect(await newSignInLink(MIA_EMAIL, known, 10_000)).toContain('type=invite');
 
-  // Her invitation email is ignored; she uses the sign-in page instead.
   const phone = await newPhone(browser, contextOptions);
-  await signIn(phone.page, 'mia@example.test');
+  await signIn(phone.page, MIA_EMAIL);
   await expect(phone.page).toHaveURL(new RegExp(`/people/${ids.mia}$`));
   await expect(phone.page.getByText('This is you')).toBeVisible();
+  expect((await messagesTo(MIA_EMAIL)).filter((m) => !known.has(m.ID))).toHaveLength(2);
   await phone.context.close();
 });
 
@@ -222,20 +230,58 @@ test('Photos for relatives: Peter sees the photo the admin added to his father',
   await expect(peter.getByRole('region', { name: 'Parents' }).getByRole('img', { name: /Richard/ })).toBeVisible();
 });
 
-test('AD-15, E01-REQ-03: Peter signs in again from the sign-in page; a stranger gets the same reply and no email', async () => {
+test('AD-15, E01-REQ-03: Peter signs in again from the sign-in page; a stranger gets the same reply and no email', async ({ browser, contextOptions }) => {
   await signOut(peter);
   await signIn(peter, PETER_EMAIL);
   await expect(peter).toHaveURL(new RegExp(`/people/${ids.peter}$`));
 
-  const stranger = 'stranger@example.test';
-  await peter.context().clearCookies();
-  await peter.goto('/sign-in');
-  await peter.getByLabel('Your email').fill(stranger);
-  await peter.getByRole('button', { name: 'Email me a sign-in link' }).click();
-  await expect(peter.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-  await peter.waitForTimeout(3000);
-  expect(await messagesTo(stranger)).toHaveLength(0);
+  const phone = await newPhone(browser, contextOptions);
+  // Peter's link, asked for just after, shows the mail is flowing; by the time
+  // it arrives a stranger's email would have too.
+  await expectNoEmailWhileOneArrives(phone.page, 'stranger@example.test', PETER_EMAIL);
+  await phone.context.close();
 });
+
+test('New address replaces the old: Peter.new signs in; the old address gets no link and its session ends', async ({ browser, contextOptions }) => {
+  await admin.goto(`/people/${ids.peter}/invite`);
+  await admin.getByLabel("Peter's email").fill(PETER_NEW_EMAIL);
+  await admin.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(admin.getByRole('status').filter({ hasText: 'Invitation sent' })).toHaveText(`Invitation sent to ${PETER_NEW_EMAIL}.`);
+  await expect(admin.getByText("Peter is invited and hasn't signed in yet.")).toBeVisible();
+
+  // Peter's session, signed in with the old address, is refused.
+  await peter.goto(`/people/${ids.peter}`);
+  await expect(peter.getByRole('heading', { name: "This page isn't available" })).toBeVisible();
+
+  // The old address gets no link, while a known address still gets one.
+  const signedOut = await newPhone(browser, contextOptions);
+  await expectNoEmailWhileOneArrives(signedOut.page, PETER_EMAIL, MIA_EMAIL);
+  await signedOut.context.close();
+
+  const phone = await newPhone(browser, contextOptions);
+  await signIn(phone.page, PETER_NEW_EMAIL);
+  await expect(phone.page).toHaveURL(new RegExp(`/people/${ids.peter}$`));
+  await expect(phone.page.getByText('This is you')).toBeVisible();
+  await phone.context.close();
+});
+
+/**
+ * Asks for a sign-in link for `silent`, then for `control`, and waits for the
+ * control's email; by then `silent` must have had no new email. Each request
+ * gets the same "Check your email" reply.
+ */
+async function expectNoEmailWhileOneArrives(page: Page, silent: string, control: string): Promise<void> {
+  const silentBefore = new Set((await messagesTo(silent)).map((m) => m.ID));
+  const controlBefore = new Set((await messagesTo(control)).map((m) => m.ID));
+  for (const email of [silent, control]) {
+    await page.goto('/sign-in');
+    await page.getByLabel('Your email').fill(email);
+    await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  }
+  expect(await newSignInLink(control, controlBefore, 10_000)).toBeTruthy();
+  expect((await messagesTo(silent)).filter((m) => !silentBefore.has(m.ID))).toHaveLength(0);
+}
 
 // The session cookie holds the Supabase access token, which the web passes on to the API.
 async function sessionToken(page: Page): Promise<string> {

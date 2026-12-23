@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"reflect"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -164,8 +165,12 @@ func TestRelativeSignsIn(t *testing.T) {
 	}
 
 	// Same address resends and keeps him signed in.
+	sent := len(h.inviter.sentTo())
 	if r := h.invite(peter, "peter@example.test"); r.status != 200 || r.body["status"] != "active" {
 		t.Fatalf("resend to a signed-in relative: %d %v, want 200 active", r.status, r.body)
+	}
+	if got := h.inviter.sentTo(); len(got) != sent+1 || got[len(got)-1] != "peter@example.test" {
+		t.Fatalf("sent = %v after the resend, want one more email to Peter", got)
 	}
 	if r := h.do(http.MethodGet, "/me", token, nil); r.status != 200 {
 		t.Fatalf("session after a resend: %d, want 200", r.status)
@@ -195,6 +200,111 @@ func TestAdminMayInviteHerself(t *testing.T) {
 	}
 	if r := h.do(http.MethodGet, "/me", h.admin, nil); r.body["role"] != "admin" {
 		t.Fatalf("admin after inviting herself: %v, want role admin", r.body)
+	}
+	// Her sign-in signs her own invitation in, so its access card reads signed in.
+	if r := h.accessOf(me); r.body["status"] != "active" {
+		t.Fatalf("access of the admin's own record after she signs in: %v, want active", r.body)
+	}
+}
+
+// Two invitations for one person at once both succeed: the second is a resend
+// or replaces the address, never a refusal naming the person or a 500.
+func TestConcurrentInvitationsForOnePerson(t *testing.T) {
+	tests := []struct {
+		name   string
+		emails []string
+	}{
+		{name: "same address", emails: []string{"peter", "peter"}},
+		{name: "different addresses", emails: []string{"peter", "peter.work"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t)
+			for range 5 {
+				peter := h.person(map[string]any{"firstName": "Peter", "livingStatus": "living"})
+				var wg sync.WaitGroup
+				replies := make(chan reply, len(tt.emails))
+				run := uuid.NewString()
+				for _, local := range tt.emails {
+					wg.Go(func() { replies <- h.invite(peter, local+"."+run+"@example.test") })
+				}
+				wg.Wait()
+				close(replies)
+				for r := range replies {
+					if r.status != 200 {
+						t.Fatalf("concurrent invitation: %d %v, want 200", r.status, r.body)
+					}
+				}
+			}
+			if h.count("relative") != 5 {
+				t.Fatalf("relative rows = %d, want one per person", h.count("relative"))
+			}
+		})
+	}
+}
+
+// Two invitations of one address for different people at once: one wins and
+// the other is refused naming the winner (E01-REQ-05).
+func TestConcurrentInvitationsForOneAddress(t *testing.T) {
+	h := newHarness(t)
+	for range 5 {
+		grace := h.person(map[string]any{"firstName": "Grace", "livingStatus": "living"})
+		mia := h.person(map[string]any{"firstName": "Mia", "livingStatus": "living"})
+		email := uuid.NewString() + "@example.test"
+		var wg sync.WaitGroup
+		replies := make(chan struct {
+			person string
+			r      reply
+		}, 2)
+		for _, id := range []string{grace, mia} {
+			wg.Go(func() {
+				replies <- struct {
+					person string
+					r      reply
+				}{id, h.invite(id, email)}
+			})
+		}
+		wg.Wait()
+		close(replies)
+		var winner, refused string
+		var refusal reply
+		for got := range replies {
+			switch got.r.status {
+			case 200:
+				winner = got.person
+			case 409:
+				refused, refusal = got.person, got.r
+			default:
+				t.Fatalf("invite: %d %v, want 200 or 409", got.r.status, got.r.body)
+			}
+		}
+		if winner == "" || refused == "" || refusal.code() != shared.CodeEmailInUse || refusal.details()["personId"] != winner {
+			t.Fatalf("winner %q, refused %q with %v; want one 200 and one 409 naming the winner", winner, refused, refusal.body)
+		}
+	}
+}
+
+// A relative's first two requests at once both find him, though only one of
+// them links his Supabase user.
+func TestConcurrentFirstSignInsOfARelative(t *testing.T) {
+	h := newHarness(t)
+	for range 5 {
+		peter := h.person(map[string]any{"firstName": "Peter", "livingStatus": "living"})
+		email := uuid.NewString() + "@example.test"
+		h.invite(peter, email)
+		token := relativeToken(email)
+		var wg sync.WaitGroup
+		replies := make(chan reply, 4)
+		for range 4 {
+			wg.Go(func() { replies <- h.do(http.MethodGet, "/me", token, nil) })
+		}
+		wg.Wait()
+		close(replies)
+		for r := range replies {
+			if r.status != 200 || r.body["personId"] != peter {
+				t.Fatalf("concurrent first sign-in: %d %v, want 200 with Peter's id", r.status, r.body)
+			}
+		}
 	}
 }
 
@@ -250,7 +360,7 @@ func TestSignInLinksForRelatives(t *testing.T) {
 	h.invite(peter, "peter@example.test")
 	sender := &recordingSender{}
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	signIn := access.NewSignIn(sender, access.NewInvitations(h.viewers, h.record, h.inviter, logger), adminEmail, logger)
+	signIn := access.NewSignIn(sender, access.NewInvitations(h.viewers, h.record, h.inviter, logger), adminEmail, access.SignInLimits{}, logger)
 
 	for _, email := range []string{"peter@example.test", "stranger@example.test"} {
 		signIn.Request(context.Background(), "req", email)

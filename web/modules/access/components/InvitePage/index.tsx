@@ -11,7 +11,7 @@ type InvitePageProps = {
   access: Access;
 };
 
-const PRONOUNS = { male: "He'll", female: "She'll", unknown: "They'll" };
+const LANDS = { male: "He'll land on his", female: "She'll land on her", unknown: "They'll land on their" };
 
 const styles = stylex.create({
   intro: { color: colors.inkMuted, marginBlockStart: 0, marginBlockEnd: space.md },
@@ -23,7 +23,7 @@ export function InvitePage({ person, access }: InvitePageProps) {
     <>
       <Card title={`Invite ${fullName(person)}`}>
         <p {...stylex.props(styles.intro)}>
-          {person.firstName} gets an email with a sign-in link. {PRONOUNS[person.sex]} land on their own profile.
+          {person.firstName} gets an email with a sign-in link. {LANDS[person.sex]} own profile.
         </p>
         <InviteForm personId={person.id} firstName={person.firstName} savedEmail={access.email} />
       </Card>

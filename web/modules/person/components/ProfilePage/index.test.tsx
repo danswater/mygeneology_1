@@ -40,6 +40,12 @@ const PETER_FOR_PETER: Person = {
   address: { line: '14 Mabini St', city: 'Tagbilaran', country: 'Philippines' },
   family: [],
 };
+const LOLA_FOR_ADMIN: Person = {
+  ...LOLA_FOR_PETER,
+  birth: { year: 1941, month: 6, day: 14, about: false },
+  livingStatus: 'living',
+  address: { line: '7 Gallares St', city: 'Tagbilaran', country: 'Philippines' },
+};
 const ANA_FOR_PETER: Person = { id: '00000000-0000-4000-8000-000000000004', firstName: 'Ana', sex: 'female', effectiveLiving: true, family: [] };
 
 describe('ProfilePage for a relative', () => {
@@ -82,6 +88,15 @@ describe('ProfilePage for a relative', () => {
 });
 
 describe('ProfilePage for the admin', () => {
+  it('E01-REQ-30: shows Lola the full birth date, the full street address and the Living badge', () => {
+    render(<ProfilePage person={LOLA_FOR_ADMIN} isAdmin />);
+    expect(screen.getByText('Born 14 June 1941')).toBeTruthy();
+    expect(screen.getByText('Lives in Tagbilaran, Philippines')).toBeTruthy();
+    expect(screen.getByText('7 Gallares St')).toBeTruthy();
+    expect(screen.getByText('Living')).toBeTruthy();
+    expect(screen.queryByText(LOCK)).toBeNull();
+  });
+
   it('Living people only: offers Invite on a living person, beside Edit, with no lock line', () => {
     render(<ProfilePage person={{ ...LOLA_FOR_PETER, livingStatus: 'living' }} isAdmin />);
     expect(screen.getByText('Invite').closest('a')?.getAttribute('href')).toBe(`/people/${LOLA_FOR_PETER.id}/invite`);

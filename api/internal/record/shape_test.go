@@ -53,3 +53,43 @@ func TestShapeFor(t *testing.T) {
 		t.Fatal("shapeFor changed the stored birth date")
 	}
 }
+
+// INV-1: two living kin born in the same year come out in name order for a
+// relative, so the order gives away no month or day; the admin sees them
+// oldest first.
+func TestShapeForFamilyOrder(t *testing.T) {
+	peterID := uuid.New()
+	admin := access.Viewer{Role: access.RoleAdmin}
+	peter := access.Viewer{Role: access.RoleRelative, PersonID: &peterID}
+	younger := Kin{ID: uuid.New(), DisplayName: "Alma", Relation: RelationSibling, Birth: &shared.PartialDate{Year: 2000, Month: 11, Day: 2}}
+	older := Kin{ID: uuid.New(), DisplayName: "Bea", Relation: RelationSibling, Birth: &shared.PartialDate{Year: 2000, Month: 1, Day: 9}}
+	family := []Kin{older, younger}
+	in := Person{ID: uuid.New(), FirstName: "Rina", EffectiveLiving: true, Family: family}
+	self := Person{ID: peterID, FirstName: "Peter", EffectiveLiving: true, Family: family}
+
+	tests := []struct {
+		name   string
+		viewer access.Viewer
+		in     Person
+		want   []string
+	}{
+		{name: "admin sees oldest first", viewer: admin, in: in, want: []string{"Bea", "Alma"}},
+		{name: "relative on another person sees year, then name", viewer: peter, in: in, want: []string{"Alma", "Bea"}},
+		{name: "relative on himself sees year, then name", viewer: peter, in: self, want: []string{"Alma", "Bea"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := shapeFor(tt.viewer, tt.in).Family
+			names := make([]string, 0, len(got))
+			for _, k := range got {
+				names = append(names, k.DisplayName)
+			}
+			if !reflect.DeepEqual(names, tt.want) {
+				t.Fatalf("family order = %v, want %v", names, tt.want)
+			}
+		})
+	}
+	if older.Birth.Month != 1 || family[0].ID != older.ID {
+		t.Fatal("shapeFor changed the stored family")
+	}
+}
