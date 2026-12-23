@@ -67,6 +67,8 @@ type Person struct {
 	EffectiveLiving bool
 	Address         Address
 	Photo           *PhotoLinks
+	// Family is the person's close family, sorted for the Family card (E01-REQ-20).
+	Family []Kin
 }
 
 // Service reads and writes people.
@@ -152,7 +154,8 @@ func (s *Service) Update(ctx context.Context, viewer access.Viewer, id uuid.UUID
 	return s.Get(ctx, viewer, id)
 }
 
-// Get returns one person shaped for the viewer, with signed photo links.
+// Get returns one person shaped for the viewer, with their close family and
+// signed photo links, all signed in one batch (AD-18).
 func (s *Service) Get(ctx context.Context, viewer access.Viewer, id uuid.UUID) (Person, error) {
 	if !viewer.IsAdmin() {
 		// Relatives read people from story S3, shaped by living-person privacy.
@@ -163,15 +166,37 @@ func (s *Service) Get(ctx context.Context, viewer access.Viewer, id uuid.UUID) (
 		return Person{}, err
 	}
 	person := row.person(s.now())
+	family, err := s.loadFamily(ctx, id)
+	if err != nil {
+		return Person{}, err
+	}
+	var refs []PhotoRef
 	if row.photoID != nil {
-		links, err := s.photos.Links(ctx, []PhotoRef{{PersonID: id, PhotoID: *row.photoID}})
-		if err != nil {
-			return Person{}, err
+		refs = append(refs, PhotoRef{PersonID: id, PhotoID: *row.photoID})
+	}
+	for _, k := range family {
+		if k.photoID != nil {
+			refs = append(refs, PhotoRef{PersonID: k.ID, PhotoID: *k.photoID})
 		}
+	}
+	links, err := s.photos.Links(ctx, refs)
+	if err != nil {
+		return Person{}, err
+	}
+	if row.photoID != nil {
 		if l, ok := links[*row.photoID]; ok {
 			person.Photo = &l
 		}
 	}
+	for i := range family {
+		if family[i].photoID == nil {
+			continue
+		}
+		if l, ok := links[*family[i].photoID]; ok {
+			family[i].Photo = &l
+		}
+	}
+	person.Family = family
 	return person, nil
 }
 

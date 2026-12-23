@@ -35,11 +35,16 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
   /people:
     get:
-      summary: Search shown people by name (E01-REQ-40 to E01-REQ-42)
+      summary: >
+        Find people by name (E01-REQ-40 to E01-REQ-42). In S2 the admin only, for the family
+        picker: a case-insensitive part of the first, middle, last or nickname; fewer than two
+        letters finds nobody. Anyone else gets 404 not_found
       parameters:
         - { name: name, in: query, required: true, schema: { type: string, minLength: 2 } }
       responses:
         '200': { description: Up to 20 matches, content: { application/json: { schema: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/SearchResult' } } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
     post:
       summary: Add a person (admin; E01-REQ-09 to E01-REQ-13; AD-17). A missing or invalid field gives 422 invalid_field
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PersonInput' } } } }
@@ -106,35 +111,59 @@ paths:
       responses: { '200': { description: List, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/HiddenPerson' } } } } } }
   /parent-links:
     post:
-      summary: Link parent and child (admin; E01-REQ-16, E01-REQ-18, E01-REQ-19; AD-4, AD-17)
+      summary: >
+        Link parent and child (admin; E01-REQ-16, E01-REQ-18, E01-REQ-19; AD-4, AD-17).
+        A pair already linked changes nothing and returns 200 with the existing link, whatever
+        kind is sent. 409 young_parent when the parent is younger than 12 at the child's birth;
+        repeat with acknowledgeWarnings to save. 422 own_ancestor when the link makes a person
+        their own ancestor; 422 invalid_field when a person is missing
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [parentId, childId, kind], properties: { parentId: { type: string, format: uuid }, childId: { type: string, format: uuid }, kind: { $ref: '#/components/schemas/ParentKind' }, acknowledgeWarnings: { type: boolean, default: false } } } } } }
       responses:
+        '200': { description: Already linked; the existing link, content: { application/json: { schema: { $ref: '#/components/schemas/Link' } } } }
         '201': { description: Linked, content: { application/json: { schema: { $ref: '#/components/schemas/Link' } } } }
+        '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
   /parent-links/{id}:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     patch:
-      summary: Change the parent kind (admin)
+      summary: Change the parent kind (admin). An unknown link gives 404 not_found
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [kind], properties: { kind: { $ref: '#/components/schemas/ParentKind' } } } } } }
-      responses: { '200': { description: Updated } }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Link' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
     delete:
-      summary: Remove a parent link (admin)
-      responses: { '204': { description: Removed } }
+      summary: Remove a parent link (admin). An unknown link gives 404 not_found
+      responses:
+        '204': { description: Removed }
+        '404': { $ref: '#/components/responses/Error' }
   /spouse-links:
     post:
-      summary: Link spouses (admin; E01-REQ-17)
+      summary: >
+        Link spouses (admin; E01-REQ-17). A pair already linked, in either order, changes nothing
+        and returns 200 with the existing link, whatever status is sent. 422 invalid_field when a
+        person is linked as their own spouse or a person is missing
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [personId, spouseId, status], properties: { personId: { type: string, format: uuid }, spouseId: { type: string, format: uuid }, status: { $ref: '#/components/schemas/SpouseStatus' } } } } } }
-      responses: { '201': { description: Linked, content: { application/json: { schema: { $ref: '#/components/schemas/Link' } } } } }
+      responses:
+        '200': { description: Already linked; the existing link, content: { application/json: { schema: { $ref: '#/components/schemas/Link' } } } }
+        '201': { description: Linked, content: { application/json: { schema: { $ref: '#/components/schemas/Link' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /spouse-links/{id}:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     patch:
-      summary: Change current or former (admin)
+      summary: Change current or former (admin). An unknown link gives 404 not_found
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [status], properties: { status: { $ref: '#/components/schemas/SpouseStatus' } } } } } }
-      responses: { '200': { description: Updated } }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Link' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
     delete:
-      summary: Remove a spouse link (admin)
-      responses: { '204': { description: Removed } }
+      summary: Remove a spouse link (admin). An unknown link gives 404 not_found
+      responses:
+        '204': { description: Removed }
+        '404': { $ref: '#/components/responses/Error' }
   /events/appeared:
     post:
       summary: Report profile load time (E01-REQ-37; AD-20)
@@ -157,6 +186,8 @@ components:
         Error codes: not_found, possible_duplicate, young_parent, own_ancestor, death_before_birth,
         photo_refused, email_in_use, email_not_sent, database_unavailable, invalid_field.
         invalid_field (422) means a missing or invalid field; details.field names it (S1).
+        young_parent (409) names the parent and their age at the child's birth in
+        details { parentId, age } (S2). own_ancestor (422) has no details (S2).
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   schemas:
     Error:
@@ -183,13 +214,20 @@ components:
       properties: { large: { type: string, format: uri }, thumb: { type: string, format: uri } }
     Kin:
       type: object
-      required: [id, displayName, sex, relation, kind]
+      required: [id, firstName, displayName, sex, relation, kind]
+      description: >
+        One close relative (AD-4). Parents and children carry the parent link's kind, spouses
+        current or former, siblings full, half or step (derived from shared parents). The web
+        builds the label from sex, relation and kind; the API never sends labels.
       properties:
         id: { type: string, format: uuid }
+        firstName: { type: string, description: 'For the initials avatar, as on the profile' }
+        lastName: { type: string, description: 'For the initials avatar, as on the profile' }
         displayName: { type: string, description: Nickname, else first name }
         sex: { $ref: '#/components/schemas/Sex' }
         relation: { type: string, enum: [parent, spouse, sibling, child] }
-        kind: { type: string, enum: [biological, adoptive, step, current, former] }
+        kind: { type: string, enum: [biological, adoptive, step, current, former, full, half] }
+        linkId: { type: string, format: uuid, description: The parent or spouse link; absent for siblings }
         photo: { $ref: '#/components/schemas/Photo' }
     Person:
       type: object
@@ -209,7 +247,12 @@ components:
         address: { $ref: '#/components/schemas/Address' }
         photo: { $ref: '#/components/schemas/Photo' }
         isViewer: { type: boolean, description: True on a relative's own record }
-        family: { type: array, items: { $ref: '#/components/schemas/Kin' } }
+        family:
+          type: array
+          description: >
+            Parents, spouses, siblings, then children (E01-REQ-20); within each group oldest first
+            by the birth date parts both have, people without a birth year last, then by name.
+          items: { $ref: '#/components/schemas/Kin' }
     PersonInput:
       type: object
       required: [firstName]
@@ -226,8 +269,8 @@ components:
         acknowledgeWarnings: { type: boolean, default: false }
     SearchResult:
       type: object
-      required: [id, name]
-      properties: { id: { type: string, format: uuid }, name: { type: string }, nickname: { type: string }, birthYear: { type: integer }, photo: { $ref: '#/components/schemas/Photo' } }
+      required: [id, name, firstName]
+      properties: { id: { type: string, format: uuid }, name: { type: string }, firstName: { type: string }, lastName: { type: string }, nickname: { type: string }, birthYear: { type: integer }, photo: { $ref: '#/components/schemas/Photo' } }
     HiddenPerson:
       type: object
       properties: { id: { type: string, format: uuid }, name: { type: string }, birthYear: { type: integer }, hiddenAt: { type: string, format: date-time } }

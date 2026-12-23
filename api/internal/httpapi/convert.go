@@ -61,13 +61,44 @@ func toPerson(p record.Person) apigen.Person {
 		Death:           toDate(p.Death),
 		LivingStatus:    &status,
 		EffectiveLiving: &living,
-		Family:          []apigen.Kin{},
+		Family:          toFamily(p.Family),
 	}
 	if p.Address != (record.Address{}) {
 		out.Address = &apigen.Address{Line: ptr(p.Address.Line), City: ptr(p.Address.City), Country: ptr(p.Address.Country)}
 	}
 	if p.Photo != nil {
 		photo := toPhoto(*p.Photo)
+		out.Photo = &photo
+	}
+	return out
+}
+
+func toFamily(family []record.Kin) []apigen.Kin {
+	out := make([]apigen.Kin, 0, len(family))
+	for _, k := range family {
+		kin := apigen.Kin{
+			Id:          k.ID,
+			FirstName:   k.FirstName,
+			LastName:    ptr(k.LastName),
+			DisplayName: k.DisplayName,
+			Sex:         apigen.Sex(k.Sex),
+			Relation:    apigen.KinRelation(k.Relation),
+			Kind:        apigen.KinKind(k.Kind),
+			LinkId:      k.LinkID,
+		}
+		if k.Photo != nil {
+			photo := toPhoto(*k.Photo)
+			kin.Photo = &photo
+		}
+		out = append(out, kin)
+	}
+	return out
+}
+
+func toSearchResult(r record.SearchResult) apigen.SearchResult {
+	out := apigen.SearchResult{Id: r.ID, Name: r.Name, FirstName: r.FirstName, LastName: ptr(r.LastName), Nickname: ptr(r.Nickname), BirthYear: r.BirthYear}
+	if r.Photo != nil {
+		photo := toPhoto(*r.Photo)
 		out.Photo = &photo
 	}
 	return out
