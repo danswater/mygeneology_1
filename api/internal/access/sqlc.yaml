@@ -1,0 +1,22 @@
+# sqlc turns the queries in sql/ into typed pgx code (BP-8). The schema is the
+# goose migrations, so a query naming a missing column fails generation.
+version: "2"
+sql:
+  - engine: postgresql
+    schema: ../../migrations
+    queries: sql
+    gen:
+      go:
+        package: accessdb
+        out: internal/accessdb
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+          - db_type: uuid
+            nullable: true
+            go_type:
+              import: github.com/google/uuid
+              type: UUID
+              pointer: true

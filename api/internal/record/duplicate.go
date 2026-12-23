@@ -10,6 +10,7 @@ import (
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 
+	"github.com/danswater/mygeneology_1/api/internal/record/internal/recorddb"
 	"github.com/danswater/mygeneology_1/api/internal/shared"
 )
 
@@ -30,31 +31,20 @@ func (s *Service) checkDuplicates(ctx context.Context, in Input, except *uuid.UU
 	if in.Birth == nil {
 		return nil
 	}
-	rows, err := s.pool.Query(ctx, `
-		select id, first_name, middle_name, last_name, sex from person
-		where birth_year = $1 and ($2::uuid is null or id <> $2) order by created_at`, in.Birth.Year, except)
+	rows, err := s.q.DuplicateCandidates(ctx, recorddb.DuplicateCandidatesParams{
+		BirthYear: *shared.Columns(in.Birth).Year,
+		ExceptID:  except,
+	})
 	if err != nil {
 		return shared.DBError("select duplicate candidates", err)
 	}
-	defer rows.Close()
 	var matches []Match
-	for rows.Next() {
-		var (
-			id           uuid.UUID
-			first, sex   string
-			middle, last *string
-		)
-		if err := rows.Scan(&id, &first, &middle, &last, &sex); err != nil {
-			return shared.DBError("scan duplicate candidate", err)
-		}
-		if SameName(first, in.FirstName) && SameName(deref(last), in.LastName) {
+	for _, r := range rows {
+		if SameName(r.FirstName, in.FirstName) && SameName(deref(r.LastName), in.LastName) {
 			matches = append(matches, Match{
-				ID: id, Name: FullName(first, deref(middle), deref(last)), BirthYear: in.Birth.Year, Sex: sex,
+				ID: r.ID, Name: FullName(r.FirstName, deref(r.MiddleName), deref(r.LastName)), BirthYear: in.Birth.Year, Sex: r.Sex,
 			})
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return shared.DBError("read duplicate candidates", err)
 	}
 	if len(matches) == 0 {
 		return nil

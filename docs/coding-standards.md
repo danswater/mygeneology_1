@@ -379,6 +379,7 @@ const addRecentPerson = (personId: string): void => { /* ... */ };
 
 - Return errors; don't panic in request handling.
 - Wrap with context and `%w`: `fmt.Errorf("load person %s: %w", id, err)`.
+- A database failure goes through `shared.DBError(op, err)`, never a bare `fmt.Errorf`: it turns a lost connection into `database_unavailable` (E01-REQ-32). A rule failure returns a `*shared.Error` with a code from `shared/errors.go` (BP-6).
 - Check for an error kind with `errors.Is` or `errors.As`, never by comparing strings.
 - Turn errors into the API error shape `{ "error": { "code", "message" } }` only at the handler.
 
@@ -389,7 +390,8 @@ const addRecentPerson = (personId: string): void => { /* ... */ };
 
 ### Database
 
-- Use pgx with `$1` parameters. Never build SQL with `fmt.Sprintf` or string concatenation.
+- Queries live in `.sql` files in the feature package that owns them (`internal/record/sql/`, `internal/access/sql/`). sqlc, pinned as a `go tool`, reads the goose migrations as its schema and generates typed pgx code with `$1` parameters into the feature's private `internal/<feature>db` package; `go generate ./...` runs it (BP-8).
+- Never put a query in a Go string (test files and `internal/testdb` may keep raw SQL for seeding and counts), and never build SQL with `fmt.Sprintf` or string concatenation. Never hand-edit the generated query files; CI fails on any diff.
 - Change the schema only with a new goose migration in `api/migrations/`.
 - A change that touches several tables runs in one transaction.
 

@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/danswater/mygeneology_1/api/internal/access"
+	"github.com/danswater/mygeneology_1/api/internal/record/internal/recorddb"
 	"github.com/danswater/mygeneology_1/api/internal/shared"
 )
 
@@ -74,13 +75,14 @@ type Person struct {
 // Service reads and writes people.
 type Service struct {
 	pool   *pgxpool.Pool
+	q      *recorddb.Queries
 	photos *Photos
 	now    func() time.Time
 }
 
 // NewService builds the record service.
 func NewService(pool *pgxpool.Pool, photos *Photos) *Service {
-	return &Service{pool: pool, photos: photos, now: time.Now}
+	return &Service{pool: pool, q: recorddb.New(pool), photos: photos, now: time.Now}
 }
 
 // Create adds a person (E01-REQ-09 to E01-REQ-13).
@@ -98,19 +100,14 @@ func (s *Service) Create(ctx context.Context, viewer access.Viewer, in Input) (P
 		}
 	}
 	birth, death := shared.Columns(in.Birth), shared.Columns(in.Death)
-	var id uuid.UUID
-	err = s.pool.QueryRow(ctx, `
-		insert into person (first_name, middle_name, last_name, nickname, sex,
-			birth_year, birth_month, birth_day, birth_about,
-			death_year, death_month, death_day, death_about,
-			living_status, address_line, city, country)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
-		returning id`,
-		in.FirstName, nullable(in.MiddleName), nullable(in.LastName), nullable(in.Nickname), in.Sex,
-		birth.Year, birth.Month, birth.Day, birth.About,
-		death.Year, death.Month, death.Day, death.About,
-		in.LivingStatus, nullable(in.Address.Line), nullable(in.Address.City), nullable(in.Address.Country),
-	).Scan(&id)
+	id, err := s.q.InsertPerson(ctx, recorddb.InsertPersonParams{
+		FirstName: in.FirstName, MiddleName: nullable(in.MiddleName), LastName: nullable(in.LastName),
+		Nickname: nullable(in.Nickname), Sex: in.Sex,
+		BirthYear: birth.Year, BirthMonth: birth.Month, BirthDay: birth.Day, BirthAbout: birth.About,
+		DeathYear: death.Year, DeathMonth: death.Month, DeathDay: death.Day, DeathAbout: death.About,
+		LivingStatus: in.LivingStatus, AddressLine: nullable(in.Address.Line),
+		City: nullable(in.Address.City), Country: nullable(in.Address.Country),
+	})
 	if err != nil {
 		return Person{}, shared.DBError("insert person", err)
 	}
@@ -134,21 +131,18 @@ func (s *Service) Update(ctx context.Context, viewer access.Viewer, id uuid.UUID
 		}
 	}
 	birth, death := shared.Columns(in.Birth), shared.Columns(in.Death)
-	tag, err := s.pool.Exec(ctx, `
-		update person set first_name = $2, middle_name = $3, last_name = $4, nickname = $5, sex = $6,
-			birth_year = $7, birth_month = $8, birth_day = $9, birth_about = $10,
-			death_year = $11, death_month = $12, death_day = $13, death_about = $14,
-			living_status = $15, address_line = $16, city = $17, country = $18, updated_at = now()
-		where id = $1`,
-		id, in.FirstName, nullable(in.MiddleName), nullable(in.LastName), nullable(in.Nickname), in.Sex,
-		birth.Year, birth.Month, birth.Day, birth.About,
-		death.Year, death.Month, death.Day, death.About,
-		in.LivingStatus, nullable(in.Address.Line), nullable(in.Address.City), nullable(in.Address.Country),
-	)
+	rows, err := s.q.UpdatePerson(ctx, recorddb.UpdatePersonParams{
+		ID: id, FirstName: in.FirstName, MiddleName: nullable(in.MiddleName), LastName: nullable(in.LastName),
+		Nickname: nullable(in.Nickname), Sex: in.Sex,
+		BirthYear: birth.Year, BirthMonth: birth.Month, BirthDay: birth.Day, BirthAbout: birth.About,
+		DeathYear: death.Year, DeathMonth: death.Month, DeathDay: death.Day, DeathAbout: death.About,
+		LivingStatus: in.LivingStatus, AddressLine: nullable(in.Address.Line),
+		City: nullable(in.Address.City), Country: nullable(in.Address.Country),
+	})
 	if err != nil {
 		return Person{}, shared.DBError("update person", err)
 	}
-	if tag.RowsAffected() == 0 {
+	if rows == 0 {
 		return Person{}, shared.ErrNotFound
 	}
 	return s.Get(ctx, viewer, id)
@@ -211,25 +205,20 @@ type personRow struct {
 }
 
 func (s *Service) load(ctx context.Context, id uuid.UUID) (personRow, error) {
-	var r personRow
-	err := s.pool.QueryRow(ctx, `
-		select id, first_name, middle_name, last_name, nickname, sex,
-			birth_year, birth_month, birth_day, birth_about,
-			death_year, death_month, death_day, death_about,
-			living_status, address_line, city, country, photo_id
-		from person where id = $1`, id).Scan(
-		&r.id, &r.firstName, &r.middleName, &r.lastName, &r.nickname, &r.sex,
-		&r.birth.Year, &r.birth.Month, &r.birth.Day, &r.birth.About,
-		&r.death.Year, &r.death.Month, &r.death.Day, &r.death.About,
-		&r.livingStatus, &r.addressLine, &r.city, &r.country, &r.photoID,
-	)
+	g, err := s.q.GetPerson(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return personRow{}, shared.ErrNotFound
 	}
 	if err != nil {
 		return personRow{}, shared.DBError(fmt.Sprintf("select person %s", id), err)
 	}
-	return r, nil
+	return personRow{
+		id: g.ID, firstName: g.FirstName, middleName: g.MiddleName, lastName: g.LastName, nickname: g.Nickname,
+		sex: g.Sex, livingStatus: g.LivingStatus,
+		birth:       shared.DateColumns{Year: g.BirthYear, Month: g.BirthMonth, Day: g.BirthDay, About: g.BirthAbout},
+		death:       shared.DateColumns{Year: g.DeathYear, Month: g.DeathMonth, Day: g.DeathDay, About: g.DeathAbout},
+		addressLine: g.AddressLine, city: g.City, country: g.Country, photoID: g.PhotoID,
+	}, nil
 }
 
 func (r personRow) person(now time.Time) Person {
