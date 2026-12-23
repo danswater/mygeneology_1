@@ -47,8 +47,8 @@ func fromDate(d *apigen.PartialDate) *shared.PartialDate {
 	return out
 }
 
+// toPerson writes a shaped person; a withheld field is left out, never null (AD-3).
 func toPerson(p record.Person) apigen.Person {
-	status := apigen.LivingStatus(p.LivingStatus)
 	living := p.EffectiveLiving
 	out := apigen.Person{
 		Id:              p.ID,
@@ -59,9 +59,16 @@ func toPerson(p record.Person) apigen.Person {
 		Sex:             apigen.Sex(p.Sex),
 		Birth:           toDate(p.Birth),
 		Death:           toDate(p.Death),
-		LivingStatus:    &status,
 		EffectiveLiving: &living,
 		Family:          toFamily(p.Family),
+	}
+	if p.LivingStatus != "" {
+		status := apigen.LivingStatus(p.LivingStatus)
+		out.LivingStatus = &status
+	}
+	if p.IsViewer {
+		isViewer := true
+		out.IsViewer = &isViewer
 	}
 	if p.Address != (record.Address{}) {
 		out.Address = &apigen.Address{Line: ptr(p.Address.Line), City: ptr(p.Address.City), Country: ptr(p.Address.Country)}
@@ -91,6 +98,15 @@ func toFamily(family []record.Kin) []apigen.Kin {
 			kin.Photo = &photo
 		}
 		out = append(out, kin)
+	}
+	return out
+}
+
+func toAccess(a access.Access) apigen.Access {
+	out := apigen.Access{Status: apigen.AccessStatus(a.Status), InvitedAt: a.InvitedAt}
+	if a.Email != "" {
+		email := a.Email
+		out.Email = &email
 	}
 	return out
 }

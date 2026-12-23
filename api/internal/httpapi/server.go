@@ -25,6 +25,12 @@ type Viewers interface {
 	LinkAdminPerson(ctx context.Context, viewer access.Viewer, personID uuid.UUID) error
 }
 
+// Invitations invites people and reads their access (AD-15, AD-16).
+type Invitations interface {
+	Invite(ctx context.Context, viewer access.Viewer, personID uuid.UUID, email string) (access.Access, error)
+	Access(ctx context.Context, viewer access.Viewer, personID uuid.UUID) (access.Access, error)
+}
+
 // SignInRequests sends sign-in links.
 type SignInRequests interface {
 	Request(ctx context.Context, requestID, email string)
@@ -32,17 +38,18 @@ type SignInRequests interface {
 
 // Server implements the API.
 type Server struct {
-	viewers Viewers
-	signIn  SignInRequests
-	record  *record.Service
-	logger  *slog.Logger
+	viewers     Viewers
+	invitations Invitations
+	signIn      SignInRequests
+	record      *record.Service
+	logger      *slog.Logger
 }
 
 var _ apigen.StrictServerInterface = (*Server)(nil)
 
 // NewServer builds the handlers.
-func NewServer(viewers Viewers, signIn SignInRequests, rec *record.Service, logger *slog.Logger) *Server {
-	return &Server{viewers: viewers, signIn: signIn, record: rec, logger: logger}
+func NewServer(viewers Viewers, invitations Invitations, signIn SignInRequests, rec *record.Service, logger *slog.Logger) *Server {
+	return &Server{viewers: viewers, invitations: invitations, signIn: signIn, record: rec, logger: logger}
 }
 
 // Handler returns the API's http.Handler with validation and logging.

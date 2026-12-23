@@ -50,6 +50,16 @@ type Person struct {
 	UpdatedAt    pgtype.Timestamptz
 }
 
+type Relative struct {
+	ID         uuid.UUID
+	PersonID   uuid.UUID
+	Email      string
+	AuthUserID *uuid.UUID
+	Status     string
+	InvitedAt  pgtype.Timestamptz
+	RemovedAt  pgtype.Timestamptz
+}
+
 type SpouseLink struct {
 	ID        uuid.UUID
 	PersonAID uuid.UUID

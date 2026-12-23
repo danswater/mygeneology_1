@@ -70,11 +70,13 @@ func run(logger *slog.Logger) error {
 	}
 	httpClient := &http.Client{Timeout: 20 * time.Second}
 	viewers := access.NewService(pool, verifier, cfg.adminEmail)
-	signIn := access.NewSignIn(access.NewSupabaseAuth(cfg.supabaseURL, cfg.secretKey, httpClient), cfg.adminEmail, logger)
+	auth := access.NewSupabaseAuth(cfg.supabaseURL, cfg.secretKey, httpClient)
 	store := record.NewSupabaseStorage(cfg.supabaseURL, cfg.supabasePublicURL, cfg.secretKey, "person-photos", httpClient)
 	rec := record.NewService(pool, record.NewPhotos(store))
+	invitations := access.NewInvitations(viewers, rec, auth, logger)
+	signIn := access.NewSignIn(auth, invitations, cfg.adminEmail, logger)
 
-	handler, err := httpapi.NewServer(viewers, signIn, rec, logger).Handler()
+	handler, err := httpapi.NewServer(viewers, invitations, signIn, rec, logger).Handler()
 	if err != nil {
 		return err
 	}

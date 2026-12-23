@@ -14,6 +14,8 @@ const (
 	CodeOwnAncestor         = "own_ancestor"
 	CodeDeathBeforeBirth    = "death_before_birth"
 	CodePhotoRefused        = "photo_refused"
+	CodeEmailInUse          = "email_in_use"
+	CodeEmailNotSent        = "email_not_sent"
 	CodeDatabaseUnavailable = "database_unavailable"
 	CodeInternal            = "internal"
 )

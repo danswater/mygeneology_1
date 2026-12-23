@@ -10,7 +10,7 @@ import { formatPartialDate, fullName } from '@/utils';
 
 type ProfilePageProps = { person: Person; isAdmin: boolean };
 
-type AboutRow = { icon: 'cake' | 'dove' | 'pin' | 'person'; text: string; detail?: string };
+type AboutRow = { icon: 'cake' | 'dove' | 'pin' | 'person'; text: string; detail?: string; lock?: string };
 
 const SEX_LABELS: Record<Person['sex'], string> = { male: 'Male', female: 'Female', unknown: 'Unknown' };
 
@@ -57,9 +57,14 @@ const styles = stylex.create({
   row: { alignItems: 'flex-start', display: 'flex', gap: space.sm, paddingBlock: space.xs },
   rowIcon: { color: colors.inkMuted, marginBlockStart: space.xxs },
   detail: { color: colors.inkMuted, display: 'block', fontSize: fontSize.small },
+  lock: { alignItems: 'center', color: colors.inkMuted, display: 'flex', fontSize: fontSize.caption, gap: space.xxs, marginBlockStart: space.xxs },
 });
 
-/** Who the person is: header, About list and Family card (E01-REQ-09, E01-REQ-20). Empty fields are left out. */
+/**
+ * Who the person is: header, About list and Family card (E01-REQ-09,
+ * E01-REQ-20). The API has already left out what the viewer may not see
+ * (AD-3); empty fields are left out with their labels (E01-REQ-31).
+ */
 export function ProfilePage({ person, isAdmin }: ProfilePageProps) {
   const name = fullName(person);
   const rows = aboutRows(person, isAdmin);
@@ -71,11 +76,17 @@ export function ProfilePage({ person, isAdmin }: ProfilePageProps) {
         <h1 {...stylex.props(styles.name)}>{name}</h1>
         {person.nickname ? <p {...stylex.props(styles.nickname)}>&ldquo;{person.nickname}&rdquo;</p> : null}
         {isAdmin ? <span {...stylex.props(styles.badge)}>{person.effectiveLiving ? 'Living' : 'Deceased'}</span> : null}
+        {person.isViewer ? <span {...stylex.props(styles.badge)}>This is you</span> : null}
         {isAdmin ? (
           <div {...stylex.props(styles.actions)}>
             <ButtonLink href={`/people/${person.id}/edit`} icon={<Icon name="edit" size={20} />}>
               Edit
             </ButtonLink>
+            {person.effectiveLiving ? (
+              <ButtonLink href={`/people/${person.id}/invite`} variant="secondary" icon={<Icon name="mail" size={20} />}>
+                Invite
+              </ButtonLink>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -86,8 +97,14 @@ export function ProfilePage({ person, isAdmin }: ProfilePageProps) {
               <li key={row.text} {...stylex.props(styles.row)}>
                 <Icon name={row.icon} sx={styles.rowIcon} />
                 <div>
-                  {row.text}
+                  <span>{row.text}</span>
                   {row.detail ? <small {...stylex.props(styles.detail)}>{row.detail}</small> : null}
+                  {row.lock ? (
+                    <small {...stylex.props(styles.lock)}>
+                      <Icon name="lock" size={14} />
+                      {row.lock}
+                    </small>
+                  ) : null}
                 </div>
               </li>
             ))}
@@ -104,7 +121,9 @@ export function ProfilePage({ person, isAdmin }: ProfilePageProps) {
 function aboutRows(person: Person, isAdmin: boolean): AboutRow[] {
   const rows: AboutRow[] = [];
   if (person.birth) {
-    rows.push({ icon: 'cake', text: `Born ${formatPartialDate(person.birth)}` });
+    // Shown for every other living person, so the line never tells whether a full date is recorded.
+    const isLimited = !isAdmin && !person.isViewer && person.effectiveLiving;
+    rows.push({ icon: 'cake', text: `Born ${formatPartialDate(person.birth)}`, lock: isLimited ? 'Full birth date is private while living' : undefined });
   }
   if (person.death) {
     rows.push({ icon: 'dove', text: `Died ${formatPartialDate(person.death)}` });
