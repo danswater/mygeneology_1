@@ -7,9 +7,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/danswater/mygeneology_1/api/internal/access"
+	"github.com/danswater/mygeneology_1/api/internal/record/internal/recorddb"
 	"github.com/danswater/mygeneology_1/api/internal/shared"
 )
 
@@ -77,15 +77,14 @@ func (s *Service) LinkParent(ctx context.Context, viewer access.Viewer, in Paren
 		return Link{}, ErrOwnAncestor
 	}
 	var link Link
-	err := s.inLinkTx(ctx, func(tx pgx.Tx) error {
-		if err := mustExist(ctx, tx, "parentId", in.ParentID); err != nil {
+	err := s.inLinkTx(ctx, func(q *recorddb.Queries) error {
+		if err := mustExist(ctx, q, "parentId", in.ParentID); err != nil {
 			return err
 		}
-		if err := mustExist(ctx, tx, "childId", in.ChildID); err != nil {
+		if err := mustExist(ctx, q, "childId", in.ChildID); err != nil {
 			return err
 		}
-		existing, err := optionalID(tx.QueryRow(ctx,
-			`select id from parent_link where parent_id = $1 and child_id = $2`, in.ParentID, in.ChildID))
+		existing, err := optionalID(q.ParentLinkID(ctx, recorddb.ParentLinkIDParams{ParentID: in.ParentID, ChildID: in.ChildID}))
 		if err != nil {
 			return shared.DBError("select parent link", err)
 		}
@@ -93,14 +92,7 @@ func (s *Service) LinkParent(ctx context.Context, viewer access.Viewer, in Paren
 			link = Link{ID: *existing}
 			return nil
 		}
-		var loop bool
-		err = tx.QueryRow(ctx, `
-			with recursive ancestor(id) as (
-				select parent_id from parent_link where child_id = $1
-				union
-				select pl.parent_id from parent_link pl join ancestor a on pl.child_id = a.id
-			)
-			select exists (select 1 from ancestor where id = $2)`, in.ParentID, in.ChildID).Scan(&loop)
+		loop, err := q.IsAncestor(ctx, recorddb.IsAncestorParams{ParentID: in.ParentID, ChildID: in.ChildID})
 		if err != nil {
 			return shared.DBError("select ancestors", err)
 		}
@@ -108,13 +100,14 @@ func (s *Service) LinkParent(ctx context.Context, viewer access.Viewer, in Paren
 			return ErrOwnAncestor
 		}
 		if !in.AcknowledgeWarnings {
-			if err := checkYoungParent(ctx, tx, in.ParentID, in.ChildID); err != nil {
+			if err := checkYoungParent(ctx, q, in.ParentID, in.ChildID); err != nil {
 				return err
 			}
 		}
 		link.Created = true
-		err = tx.QueryRow(ctx, `insert into parent_link (parent_id, child_id, kind) values ($1, $2, $3) returning id`,
-			in.ParentID, in.ChildID, in.Kind).Scan(&link.ID)
+		link.ID, err = q.InsertParentLink(ctx, recorddb.InsertParentLinkParams{
+			ParentID: in.ParentID, ChildID: in.ChildID, Kind: in.Kind,
+		})
 		if err != nil {
 			return shared.DBError("insert parent link", err)
 		}
@@ -131,8 +124,8 @@ func (s *Service) ChangeParentLink(ctx context.Context, viewer access.Viewer, id
 	if !validParentKind(kind) {
 		return shared.InvalidField("kind", "Choose biological, adoptive or step.")
 	}
-	return s.inLinkTx(ctx, func(tx pgx.Tx) error {
-		return mustAffect(tx.Exec(ctx, `update parent_link set kind = $2 where id = $1`, id, kind))
+	return s.inLinkTx(ctx, func(q *recorddb.Queries) error {
+		return mustAffect(q.SetParentLinkKind(ctx, recorddb.SetParentLinkKindParams{ID: id, Kind: kind}))
 	})
 }
 
@@ -141,8 +134,8 @@ func (s *Service) RemoveParentLink(ctx context.Context, viewer access.Viewer, id
 	if !viewer.IsAdmin() {
 		return shared.ErrNotFound
 	}
-	return s.inLinkTx(ctx, func(tx pgx.Tx) error {
-		return mustAffect(tx.Exec(ctx, `delete from parent_link where id = $1`, id))
+	return s.inLinkTx(ctx, func(q *recorddb.Queries) error {
+		return mustAffect(q.DeleteParentLink(ctx, id))
 	})
 }
 
@@ -159,17 +152,14 @@ func (s *Service) LinkSpouses(ctx context.Context, viewer access.Viewer, in Spou
 		return Link{}, shared.InvalidField("spouseId", "A person can't be their own spouse.")
 	}
 	var link Link
-	err := s.inLinkTx(ctx, func(tx pgx.Tx) error {
-		if err := mustExist(ctx, tx, "personId", in.PersonID); err != nil {
+	err := s.inLinkTx(ctx, func(q *recorddb.Queries) error {
+		if err := mustExist(ctx, q, "personId", in.PersonID); err != nil {
 			return err
 		}
-		if err := mustExist(ctx, tx, "spouseId", in.SpouseID); err != nil {
+		if err := mustExist(ctx, q, "spouseId", in.SpouseID); err != nil {
 			return err
 		}
-		existing, err := optionalID(tx.QueryRow(ctx, `
-			select id from spouse_link
-			where person_a_id = least($1::uuid, $2::uuid) and person_b_id = greatest($1::uuid, $2::uuid)`,
-			in.PersonID, in.SpouseID))
+		existing, err := optionalID(q.SpouseLinkID(ctx, recorddb.SpouseLinkIDParams{PersonID: in.PersonID, SpouseID: in.SpouseID}))
 		if err != nil {
 			return shared.DBError("select spouse link", err)
 		}
@@ -178,10 +168,9 @@ func (s *Service) LinkSpouses(ctx context.Context, viewer access.Viewer, in Spou
 			return nil
 		}
 		link.Created = true
-		err = tx.QueryRow(ctx, `
-			insert into spouse_link (person_a_id, person_b_id, status)
-			values (least($1::uuid, $2::uuid), greatest($1::uuid, $2::uuid), $3) returning id`,
-			in.PersonID, in.SpouseID, in.Status).Scan(&link.ID)
+		link.ID, err = q.InsertSpouseLink(ctx, recorddb.InsertSpouseLinkParams{
+			PersonID: in.PersonID, SpouseID: in.SpouseID, Status: in.Status,
+		})
 		if err != nil {
 			return shared.DBError("insert spouse link", err)
 		}
@@ -198,8 +187,8 @@ func (s *Service) ChangeSpouseLink(ctx context.Context, viewer access.Viewer, id
 	if !validSpouseStatus(status) {
 		return shared.InvalidField("status", "Choose current or former.")
 	}
-	return s.inLinkTx(ctx, func(tx pgx.Tx) error {
-		return mustAffect(tx.Exec(ctx, `update spouse_link set status = $2 where id = $1`, id, status))
+	return s.inLinkTx(ctx, func(q *recorddb.Queries) error {
+		return mustAffect(q.SetSpouseLinkStatus(ctx, recorddb.SetSpouseLinkStatusParams{ID: id, Status: status}))
 	})
 }
 
@@ -208,8 +197,8 @@ func (s *Service) RemoveSpouseLink(ctx context.Context, viewer access.Viewer, id
 	if !viewer.IsAdmin() {
 		return shared.ErrNotFound
 	}
-	return s.inLinkTx(ctx, func(tx pgx.Tx) error {
-		return mustAffect(tx.Exec(ctx, `delete from spouse_link where id = $1`, id))
+	return s.inLinkTx(ctx, func(q *recorddb.Queries) error {
+		return mustAffect(q.DeleteSpouseLink(ctx, id))
 	})
 }
 
@@ -232,26 +221,14 @@ func YoungParent(parent, child *shared.PartialDate) (age int, young bool) {
 	return age, true
 }
 
-func checkYoungParent(ctx context.Context, tx pgx.Tx, parentID, childID uuid.UUID) error {
-	births := map[uuid.UUID]*shared.PartialDate{}
-	rows, err := tx.Query(ctx, `select id, birth_year, birth_month, birth_day from person where id = any($1)`,
-		[]uuid.UUID{parentID, childID})
+func checkYoungParent(ctx context.Context, q *recorddb.Queries, parentID, childID uuid.UUID) error {
+	rows, err := q.BirthDates(ctx, []uuid.UUID{parentID, childID})
 	if err != nil {
 		return shared.DBError("select birth dates", err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var (
-			id   uuid.UUID
-			date shared.DateColumns
-		)
-		if err := rows.Scan(&id, &date.Year, &date.Month, &date.Day); err != nil {
-			return shared.DBError("scan birth date", err)
-		}
-		births[id] = date.Date()
-	}
-	if err := rows.Err(); err != nil {
-		return shared.DBError("read birth dates", err)
+	births := make(map[uuid.UUID]*shared.PartialDate, len(rows))
+	for _, r := range rows {
+		births[r.ID] = shared.DateColumns{Year: r.BirthYear, Month: r.BirthMonth, Day: r.BirthDay}.Date()
 	}
 	age, young := YoungParent(births[parentID], births[childID])
 	if !young {
@@ -265,17 +242,19 @@ func checkYoungParent(ctx context.Context, tx pgx.Tx, parentID, childID uuid.UUI
 	}
 }
 
-// inLinkTx runs fn in one transaction under the link advisory lock.
-func (s *Service) inLinkTx(ctx context.Context, fn func(pgx.Tx) error) error {
+// inLinkTx runs fn in one transaction under the link advisory lock; fn's
+// queries run in that transaction.
+func (s *Service) inLinkTx(ctx context.Context, fn func(*recorddb.Queries) error) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return shared.DBError("begin link transaction", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock($1)`, linkLockKey); err != nil {
+	q := s.q.WithTx(tx)
+	if err := q.LockLinks(ctx, linkLockKey); err != nil {
 		return shared.DBError("lock links", err)
 	}
-	if err := fn(tx); err != nil {
+	if err := fn(q); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -285,9 +264,9 @@ func (s *Service) inLinkTx(ctx context.Context, fn func(pgx.Tx) error) error {
 }
 
 // mustExist refuses a link to a person who is not in the record, naming the field.
-func mustExist(ctx context.Context, tx pgx.Tx, field string, id uuid.UUID) error {
-	var exists bool
-	if err := tx.QueryRow(ctx, `select exists (select 1 from person where id = $1)`, id).Scan(&exists); err != nil {
+func mustExist(ctx context.Context, q *recorddb.Queries, field string, id uuid.UUID) error {
+	exists, err := q.PersonExists(ctx, id)
+	if err != nil {
 		return shared.DBError("select person exists", err)
 	}
 	if !exists {
@@ -296,9 +275,7 @@ func mustExist(ctx context.Context, tx pgx.Tx, field string, id uuid.UUID) error
 	return nil
 }
 
-func optionalID(row pgx.Row) (*uuid.UUID, error) {
-	var id uuid.UUID
-	err := row.Scan(&id)
+func optionalID(id uuid.UUID, err error) (*uuid.UUID, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -308,11 +285,11 @@ func optionalID(row pgx.Row) (*uuid.UUID, error) {
 	return &id, nil
 }
 
-func mustAffect(tag pgconn.CommandTag, err error) error {
+func mustAffect(rows int64, err error) error {
 	if err != nil {
 		return shared.DBError("write link", err)
 	}
-	if tag.RowsAffected() == 0 {
+	if rows == 0 {
 		return shared.ErrNotFound
 	}
 	return nil

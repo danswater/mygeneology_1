@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/danswater/mygeneology_1/api/internal/access"
+	"github.com/danswater/mygeneology_1/api/internal/record/internal/recorddb"
 	"github.com/danswater/mygeneology_1/api/internal/shared"
 )
 
@@ -41,44 +42,30 @@ func (s *Service) Search(ctx context.Context, viewer access.Viewer, name string)
 		return []SearchResult{}, nil
 	}
 	pattern := "%" + escapeLike(name) + "%"
-	rows, err := s.pool.Query(ctx, `
-		select id, first_name, middle_name, last_name, nickname, birth_year, photo_id from person
-		where first_name ilike $1 or middle_name ilike $1 or last_name ilike $1 or nickname ilike $1
-		order by lower(first_name), lower(coalesce(last_name, '')), id
-		limit $2`, pattern, maxSearchResults)
+	rows, err := s.q.SearchPeople(ctx, recorddb.SearchPeopleParams{Pattern: pattern, MaxResults: maxSearchResults})
 	if err != nil {
 		return nil, shared.DBError("search people", err)
 	}
-	defer rows.Close()
-	results := []SearchResult{}
+	results := make([]SearchResult, 0, len(rows))
 	photos := map[uuid.UUID]uuid.UUID{}
 	var refs []PhotoRef
-	for rows.Next() {
-		var (
-			r                      SearchResult
-			first                  string
-			middle, last, nickname *string
-			birthYear              *int32
-			photoID                *uuid.UUID
-		)
-		if err := rows.Scan(&r.ID, &first, &middle, &last, &nickname, &birthYear, &photoID); err != nil {
-			return nil, shared.DBError("scan search result", err)
+	for _, row := range rows {
+		r := SearchResult{
+			ID:        row.ID,
+			Name:      FullName(row.FirstName, deref(row.MiddleName), deref(row.LastName)),
+			FirstName: row.FirstName,
+			LastName:  deref(row.LastName),
+			Nickname:  deref(row.Nickname),
 		}
-		r.Name = FullName(first, deref(middle), deref(last))
-		r.FirstName, r.LastName = first, deref(last)
-		r.Nickname = deref(nickname)
-		if birthYear != nil {
-			year := int(*birthYear)
+		if row.BirthYear != nil {
+			year := int(*row.BirthYear)
 			r.BirthYear = &year
 		}
-		if photoID != nil {
-			photos[r.ID] = *photoID
-			refs = append(refs, PhotoRef{PersonID: r.ID, PhotoID: *photoID})
+		if row.PhotoID != nil {
+			photos[r.ID] = *row.PhotoID
+			refs = append(refs, PhotoRef{PersonID: r.ID, PhotoID: *row.PhotoID})
 		}
 		results = append(results, r)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, shared.DBError("read search results", err)
 	}
 	links, err := s.photos.Links(ctx, refs)
 	if err != nil {

@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/danswater/mygeneology_1/api/internal/access"
+	"github.com/danswater/mygeneology_1/api/internal/record/internal/recorddb"
 	"github.com/danswater/mygeneology_1/api/internal/shared"
 )
 
@@ -126,8 +127,7 @@ func (s *Service) SetPhoto(ctx context.Context, viewer access.Viewer, personID u
 	if err := s.photos.store.Upload(ctx, ref.ThumbPath(), thumb); err != nil {
 		return PhotoLinks{}, fmt.Errorf("upload thumb photo: %w", err)
 	}
-	if _, err := s.pool.Exec(ctx,
-		`update person set photo_id = $2, updated_at = now() where id = $1`, personID, ref.PhotoID); err != nil {
+	if err := s.q.SetPersonPhoto(ctx, recorddb.SetPersonPhotoParams{ID: personID, PhotoID: ref.PhotoID}); err != nil {
 		return PhotoLinks{}, shared.DBError("set photo_id", err)
 	}
 	if oldPhoto != nil {
@@ -152,8 +152,7 @@ func (s *Service) RemovePhoto(ctx context.Context, viewer access.Viewer, personI
 	if oldPhoto == nil {
 		return nil
 	}
-	if _, err := s.pool.Exec(ctx,
-		`update person set photo_id = null, updated_at = now() where id = $1`, personID); err != nil {
+	if err := s.q.ClearPersonPhoto(ctx, personID); err != nil {
 		return shared.DBError("clear photo_id", err)
 	}
 	s.deleteFiles(ctx, PhotoRef{PersonID: personID, PhotoID: *oldPhoto})
@@ -167,8 +166,7 @@ func (s *Service) deleteFiles(ctx context.Context, ref PhotoRef) {
 }
 
 func (s *Service) photoID(ctx context.Context, personID uuid.UUID) (*uuid.UUID, error) {
-	var id *uuid.UUID
-	err := s.pool.QueryRow(ctx, `select photo_id from person where id = $1`, personID).Scan(&id)
+	id, err := s.q.PersonPhotoID(ctx, personID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, shared.ErrNotFound
 	}

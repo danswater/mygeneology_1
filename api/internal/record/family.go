@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
+	"github.com/danswater/mygeneology_1/api/internal/record/internal/recorddb"
 	"github.com/danswater/mygeneology_1/api/internal/shared"
 )
 
@@ -185,49 +185,26 @@ func (s *Service) loadFamily(ctx context.Context, id uuid.UUID) ([]Kin, error) {
 }
 
 func (s *Service) directKin(ctx context.Context, id uuid.UUID) ([]Kin, error) {
-	rows, err := s.pool.Query(ctx, `
-		select 'parent', pl.id, pl.parent_id, pl.kind from parent_link pl where pl.child_id = $1
-		union all
-		select 'child', pl.id, pl.child_id, pl.kind from parent_link pl where pl.parent_id = $1
-		union all
-		select 'spouse', sl.id,
-			case when sl.person_a_id = $1 then sl.person_b_id else sl.person_a_id end, sl.status
-		from spouse_link sl where sl.person_a_id = $1 or sl.person_b_id = $1`, id)
+	rows, err := s.q.DirectKin(ctx, id)
 	if err != nil {
 		return nil, shared.DBError("select links", err)
 	}
-	kin, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Kin, error) {
-		var (
-			k      Kin
-			linkID uuid.UUID
-		)
-		err := row.Scan(&k.Relation, &linkID, &k.ID, &k.Kind)
-		k.LinkID = &linkID
-		return k, err
-	})
-	if err != nil {
-		return nil, shared.DBError("read links", err)
+	kin := make([]Kin, 0, len(rows))
+	for _, r := range rows {
+		linkID := r.LinkID
+		kin = append(kin, Kin{ID: r.PersonID, Relation: r.Relation, Kind: r.Kind, LinkID: &linkID})
 	}
 	return kin, nil
 }
 
 func (s *Service) siblingKin(ctx context.Context, id uuid.UUID) ([]Kin, error) {
-	// The person's own parent links, and those of everyone who shares a parent.
-	rows, err := s.pool.Query(ctx, `
-		select pl.child_id, pl.parent_id, pl.kind from parent_link pl
-		where pl.child_id in (
-			select c.child_id from parent_link c
-			where c.parent_id in (select p.parent_id from parent_link p where p.child_id = $1))`, id)
+	rows, err := s.q.SiblingLinks(ctx, id)
 	if err != nil {
 		return nil, shared.DBError("select sibling links", err)
 	}
-	edges, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ParentEdge, error) {
-		var e ParentEdge
-		err := row.Scan(&e.Child, &e.Parent, &e.Kind)
-		return e, err
-	})
-	if err != nil {
-		return nil, shared.DBError("read sibling links", err)
+	edges := make([]ParentEdge, 0, len(rows))
+	for _, r := range rows {
+		edges = append(edges, ParentEdge{Child: r.ChildID, Parent: r.ParentID, Kind: r.Kind})
 	}
 	kinds := SiblingKinds(id, edges)
 	kin := make([]Kin, 0, len(kinds))
@@ -246,46 +223,19 @@ func (s *Service) fillKin(ctx context.Context, kin []Kin) error {
 	for _, k := range kin {
 		ids = append(ids, k.ID)
 	}
-	rows, err := s.pool.Query(ctx, `
-		select id, first_name, last_name, nickname, sex, birth_year, birth_month, birth_day, photo_id
-		from person where id = any($1)`, ids)
+	rows, err := s.q.KinPeople(ctx, ids)
 	if err != nil {
 		return shared.DBError("select kin", err)
 	}
-	type kinRow struct {
-		first   string
-		last    string
-		name    string
-		sex     string
-		birth   *shared.PartialDate
-		photoID *uuid.UUID
-	}
-	byID := map[uuid.UUID]kinRow{}
-	for rows.Next() {
-		var (
-			id        uuid.UUID
-			first     string
-			last      *string
-			nickname  *string
-			r         kinRow
-			birthCols shared.DateColumns
-		)
-		if err := rows.Scan(&id, &first, &last, &nickname, &r.sex, &birthCols.Year, &birthCols.Month, &birthCols.Day, &r.photoID); err != nil {
-			rows.Close()
-			return shared.DBError("scan kin", err)
-		}
-		r.first, r.last = first, deref(last)
-		r.name = DisplayName(first, deref(nickname))
-		r.birth = birthCols.Date()
-		byID[id] = r
-	}
-	if err := rows.Err(); err != nil {
-		return shared.DBError("read kin", err)
+	byID := make(map[uuid.UUID]recorddb.KinPeopleRow, len(rows))
+	for _, r := range rows {
+		byID[r.ID] = r
 	}
 	for i := range kin {
 		r := byID[kin[i].ID]
-		kin[i].FirstName, kin[i].LastName = r.first, r.last
-		kin[i].DisplayName, kin[i].Sex, kin[i].Birth, kin[i].photoID = r.name, r.sex, r.birth, r.photoID
+		birth := shared.DateColumns{Year: r.BirthYear, Month: r.BirthMonth, Day: r.BirthDay}
+		kin[i].FirstName, kin[i].LastName = r.FirstName, deref(r.LastName)
+		kin[i].DisplayName, kin[i].Sex, kin[i].Birth, kin[i].photoID = DisplayName(r.FirstName, deref(r.Nickname)), r.Sex, birth.Date(), r.PhotoID
 	}
 	return nil
 }

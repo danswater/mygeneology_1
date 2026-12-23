@@ -1,14 +1,13 @@
 // Package httpapi holds the API's thin HTTP handlers: parse the request, call
 // the feature package, write the response. Routes and types come from
-// api/openapi.yaml through oapi-codegen (AD-13).
+// api/openapi.yaml through oapi-codegen (AD-13). This file holds the server's
+// construction and routing; each resource's handlers sit in its own file (BP-5).
 package httpapi
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
-	"mime/multipart"
 	"net/http"
 
 	"github.com/getkin/kin-openapi/routers/gorillamux"
@@ -83,140 +82,6 @@ func (s *Server) Handler() (http.Handler, error) {
 	return s.withRequest(s.withValidation(spec, router)(routes)), nil
 }
 
-func photoRequestError(err error) error {
-	var maxErr *http.MaxBytesError
-	if errors.As(err, &maxErr) {
-		_, refused := record.ReadPhoto(errReader{err})
-		return refused
-	}
-	return shared.InvalidField("file", "Choose a photo.")
-}
-
-type errReader struct{ err error }
-
-func (e errReader) Read([]byte) (int, error) { return 0, e.err }
-
 func (s *Server) viewer(ctx context.Context) (access.Viewer, error) {
 	return s.viewers.Viewer(ctx, bearerToken(ctx))
-}
-
-// PostSignInRequests always answers 202 (AD-15).
-func (s *Server) PostSignInRequests(ctx context.Context, req apigen.PostSignInRequestsRequestObject) (apigen.PostSignInRequestsResponseObject, error) {
-	if req.Body != nil {
-		s.signIn.Request(ctx, requestID(ctx), string(req.Body.Email))
-	}
-	return apigen.PostSignInRequests202Response{}, nil
-}
-
-// GetMe returns the viewer (E01-REQ-02).
-func (s *Server) GetMe(ctx context.Context, _ apigen.GetMeRequestObject) (apigen.GetMeResponseObject, error) {
-	v, err := s.viewer(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return apigen.GetMe200JSONResponse(toViewer(v)), nil
-}
-
-// PutMePerson links the admin to her own person record.
-func (s *Server) PutMePerson(ctx context.Context, req apigen.PutMePersonRequestObject) (apigen.PutMePersonResponseObject, error) {
-	v, err := s.viewer(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := s.record.Get(ctx, v, req.Body.PersonId); err != nil {
-		return nil, err
-	}
-	if err := s.viewers.LinkAdminPerson(ctx, v, req.Body.PersonId); err != nil {
-		return nil, err
-	}
-	return apigen.PutMePerson204Response{}, nil
-}
-
-// PostPeople adds a person.
-func (s *Server) PostPeople(ctx context.Context, req apigen.PostPeopleRequestObject) (apigen.PostPeopleResponseObject, error) {
-	v, err := s.viewer(ctx)
-	if err != nil {
-		return nil, err
-	}
-	p, err := s.record.Create(ctx, v, fromPersonInput(*req.Body))
-	if err != nil {
-		return nil, err
-	}
-	return apigen.PostPeople201JSONResponse(toPerson(p)), nil
-}
-
-// GetPeopleId returns one person.
-func (s *Server) GetPeopleId(ctx context.Context, req apigen.GetPeopleIdRequestObject) (apigen.GetPeopleIdResponseObject, error) { //nolint:revive // name comes from the API description.
-	v, err := s.viewer(ctx)
-	if err != nil {
-		return nil, err
-	}
-	p, err := s.record.Get(ctx, v, req.Id)
-	if err != nil {
-		return nil, err
-	}
-	return apigen.GetPeopleId200JSONResponse(toPerson(p)), nil
-}
-
-// PatchPeopleId changes a person.
-func (s *Server) PatchPeopleId(ctx context.Context, req apigen.PatchPeopleIdRequestObject) (apigen.PatchPeopleIdResponseObject, error) { //nolint:revive // name comes from the API description.
-	v, err := s.viewer(ctx)
-	if err != nil {
-		return nil, err
-	}
-	p, err := s.record.Update(ctx, v, req.Id, fromPersonInput(*req.Body))
-	if err != nil {
-		return nil, err
-	}
-	return apigen.PatchPeopleId200JSONResponse(toPerson(p)), nil
-}
-
-// PutPeopleIdPhoto stores a new photo.
-func (s *Server) PutPeopleIdPhoto(ctx context.Context, req apigen.PutPeopleIdPhotoRequestObject) (apigen.PutPeopleIdPhotoResponseObject, error) { //nolint:revive // name comes from the API description.
-	v, err := s.viewer(ctx)
-	if err != nil {
-		return nil, err
-	}
-	part, err := filePart(req.Body)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = part.Close() }()
-	links, err := s.record.SetPhoto(ctx, v, req.Id, part)
-	if err != nil {
-		return nil, err
-	}
-	return apigen.PutPeopleIdPhoto200JSONResponse(toPhoto(links)), nil
-}
-
-// DeletePeopleIdPhoto removes the photo.
-func (s *Server) DeletePeopleIdPhoto(ctx context.Context, req apigen.DeletePeopleIdPhotoRequestObject) (apigen.DeletePeopleIdPhotoResponseObject, error) { //nolint:revive // name comes from the API description.
-	v, err := s.viewer(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.record.RemovePhoto(ctx, v, req.Id); err != nil {
-		return nil, err
-	}
-	return apigen.DeletePeopleIdPhoto204Response{}, nil
-}
-
-func filePart(body *multipart.Reader) (*multipart.Part, error) {
-	if body == nil {
-		return nil, shared.InvalidField("file", "Choose a photo.")
-	}
-	for {
-		part, err := body.NextPart()
-		if err != nil {
-			var maxErr *http.MaxBytesError
-			if errors.As(err, &maxErr) {
-				return nil, photoRequestError(err)
-			}
-			return nil, shared.InvalidField("file", "Choose a photo.")
-		}
-		if part.FormName() == "file" {
-			return part, nil
-		}
-		_ = part.Close()
-	}
 }

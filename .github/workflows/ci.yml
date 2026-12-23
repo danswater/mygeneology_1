@@ -56,12 +56,12 @@ jobs:
           cache-dependency-path: api/go.sum
       - name: Install libvips
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libvips-dev libheif-plugin-libde265
-      - name: Generate Go types and check for a clean diff (AD-13)
+      - name: Generate Go types and queries and check for a clean diff (AD-13, BP-8)
         run: |
           go generate ./...
           # porcelain also lists generated files that are new and untracked.
-          changed="$(git status --porcelain -- internal/apigen)"
-          if [ -n "$changed" ]; then echo "$changed"; git diff -- internal/apigen; exit 1; fi
+          changed="$(git status --porcelain -- internal)"
+          if [ -n "$changed" ]; then echo "$changed"; git diff -- internal; exit 1; fi
       - uses: golangci/golangci-lint-action@v8
         with:
           version: ${{ env.GOLANGCI_LINT_VERSION }}

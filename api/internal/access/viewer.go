@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/danswater/mygeneology_1/api/internal/access/internal/accessdb"
 	"github.com/danswater/mygeneology_1/api/internal/shared"
 )
 
@@ -51,13 +52,14 @@ type TokenVerifier interface {
 // Service resolves viewers and links the admin to her own person record.
 type Service struct {
 	pool       *pgxpool.Pool
+	q          *accessdb.Queries
 	verifier   TokenVerifier
 	adminEmail string
 }
 
 // NewService builds the access service. adminEmail is ADMIN_EMAIL, set at deployment.
 func NewService(pool *pgxpool.Pool, verifier TokenVerifier, adminEmail string) *Service {
-	return &Service{pool: pool, verifier: verifier, adminEmail: strings.TrimSpace(adminEmail)}
+	return &Service{pool: pool, q: accessdb.New(pool), verifier: verifier, adminEmail: strings.TrimSpace(adminEmail)}
 }
 
 // Viewer verifies the token and returns the viewer. A missing or bad token, or
@@ -79,21 +81,20 @@ func (s *Service) viewerForClaims(ctx context.Context, claims Claims) (Viewer, e
 		return Viewer{}, shared.DBError("begin viewer", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
 
-	viewer, found, err := adminByUser(ctx, tx, claims.UserID)
+	viewer, found, err := adminByUser(ctx, q, claims.UserID)
 	if err != nil {
 		return Viewer{}, err
 	}
 	if !found && s.isAdminEmail(claims.Email) {
 		// The first verified sign-in with the admin email becomes the admin.
 		// The single-row constraint means two first sign-ins cannot both win.
-		_, err = tx.Exec(ctx,
-			`insert into app_admin (auth_user_id, email) values ($1, $2) on conflict do nothing`,
-			claims.UserID, strings.ToLower(claims.Email))
+		err = q.InsertAdmin(ctx, accessdb.InsertAdminParams{AuthUserID: claims.UserID, Email: strings.ToLower(claims.Email)})
 		if err != nil {
 			return Viewer{}, shared.DBError("insert app_admin", err)
 		}
-		viewer, found, err = adminByUser(ctx, tx, claims.UserID)
+		viewer, found, err = adminByUser(ctx, q, claims.UserID)
 		if err != nil {
 			return Viewer{}, err
 		}
@@ -113,15 +114,14 @@ func (s *Service) LinkAdminPerson(ctx context.Context, viewer Viewer, personID u
 	if !viewer.IsAdmin() {
 		return shared.ErrNotFound
 	}
-	tag, err := s.pool.Exec(ctx,
-		`update app_admin set person_id = $1 where auth_user_id = $2`, personID, viewer.AuthUserID)
+	rows, err := s.q.LinkAdminPerson(ctx, accessdb.LinkAdminPersonParams{PersonID: &personID, AuthUserID: viewer.AuthUserID})
 	if shared.SQLState(err) == "23503" { // foreign_key_violation: no such person
 		return shared.ErrNotFound
 	}
 	if err != nil {
 		return shared.DBError("link admin person", err)
 	}
-	if tag.RowsAffected() == 0 {
+	if rows == 0 {
 		return shared.ErrNotFound
 	}
 	return nil
@@ -131,10 +131,8 @@ func (s *Service) isAdminEmail(email string) bool {
 	return s.adminEmail != "" && strings.EqualFold(strings.TrimSpace(email), s.adminEmail)
 }
 
-func adminByUser(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (Viewer, bool, error) {
-	var personID *uuid.UUID
-	err := tx.QueryRow(ctx,
-		`select person_id from app_admin where auth_user_id = $1`, userID).Scan(&personID)
+func adminByUser(ctx context.Context, q *accessdb.Queries, userID uuid.UUID) (Viewer, bool, error) {
+	personID, err := q.AdminPersonID(ctx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Viewer{}, false, nil
 	}
