@@ -81,7 +81,8 @@ func TestInviteARemovedRelativeAgain(t *testing.T) {
 	if r := h.accessOf(f.peter); r.body["status"] != access.AccessInvited {
 		t.Fatalf("access after the old session tried: %v, want still invited", r.body)
 	}
-	fresh := signedInAt(relativeToken("peter@example.com"), time.Now().Add(time.Second))
+	// Supabase keeps one user per address, so his new sign-in is the same user.
+	fresh := signedInAt(f.peterToken, time.Now().Add(time.Second))
 	me := h.do(http.MethodGet, "/me", fresh, nil)
 	if me.status != 200 || me.body["personId"] != f.peter {
 		t.Fatalf("Peter's new sign-in: %d %v, want his own record", me.status, me.body)
@@ -91,5 +92,63 @@ func TestInviteARemovedRelativeAgain(t *testing.T) {
 	}
 	if r := h.do(http.MethodGet, "/me", oldSession, nil); r.status != 404 {
 		t.Fatalf("Peter's old session after his new sign-in: %d, want 404", r.status)
+	}
+	// A resend does not move the start of access: his new sign-in still counts.
+	mustStatus(t, h.invite(f.peter, "peter@example.com"), http.StatusOK)
+	if r := h.do(http.MethodGet, "/me", fresh, nil); r.status != 200 {
+		t.Fatalf("Peter's new sign-in after a resend: %d, want 200", r.status)
+	}
+}
+
+// AD-16: the removal is saved before the sessions end, so a failure to end
+// them leaves the relative refused and the admin told it worked.
+func TestRemoveAccessWhenSessionsCannotEnd(t *testing.T) {
+	h := newHarness(t)
+	f := newS4Family(h)
+	h.sessions.setFail(true)
+
+	mustStatus(t, h.do(http.MethodDelete, "/people/"+f.peter+"/access", h.admin, nil), http.StatusNoContent)
+	mustStatus(t, h.hide(f.grace), http.StatusNoContent)
+	for _, id := range []string{f.peter, f.grace} {
+		if r := h.accessOf(id); r.body["status"] != access.AccessRemoved {
+			t.Fatalf("access of %s = %v, want removed", id, r.body)
+		}
+	}
+	if r := h.do(http.MethodGet, "/me", f.peterToken, nil); r.status != 404 || r.code() != shared.CodeNotFound {
+		t.Fatalf("removed Peter's /me: %d %v, want 404 not_found", r.status, r.body)
+	}
+	if r := h.do(http.MethodGet, "/me", f.graceToken, nil); r.status != 404 {
+		t.Fatalf("hidden Grace's first sign-in: %d, want 404", r.status)
+	}
+}
+
+// A removed relative's address is free: the admin may invite another person
+// with it, and the one Supabase user behind it signs in as that person.
+func TestARemovedRelativesAddressIsFree(t *testing.T) {
+	h := newHarness(t)
+	f := newS4Family(h)
+	mustStatus(t, h.hide(f.peter), http.StatusNoContent)
+
+	r := h.invite(f.mia, "peter@example.com")
+	if r.status != 200 || r.body["status"] != access.AccessInvited {
+		t.Fatalf("invite Mia with hidden Peter's address: %d %v, want 200 invited", r.status, r.body)
+	}
+	fresh := signedInAt(f.peterToken, time.Now().Add(time.Second))
+	if me := h.do(http.MethodGet, "/me", fresh, nil); me.status != 200 || me.body["personId"] != f.mia {
+		t.Fatalf("sign-in with the address: %d %v, want Mia's record", me.status, me.body)
+	}
+	// Removing Peter again leaves Mia's sessions alone.
+	before := len(h.sessions.endedFor())
+	mustStatus(t, h.do(http.MethodDelete, "/people/"+f.peter+"/access", h.admin, nil), http.StatusNoContent)
+	if ended := h.sessions.endedFor(); len(ended) != before {
+		t.Fatalf("sessions ended = %+v, want none for the address Mia holds now", ended[before:])
+	}
+	if me := h.do(http.MethodGet, "/me", fresh, nil); me.status != 200 {
+		t.Fatalf("Mia after Peter's second removal: %d, want 200", me.status)
+	}
+	// Now Mia holds it, so Peter can't have it back.
+	mustStatus(t, h.restore(f.peter), http.StatusNoContent)
+	if r := h.invite(f.peter, "peter@example.com"); r.status != 409 || r.code() != shared.CodeEmailInUse || r.details()["personId"] != f.mia {
+		t.Fatalf("invite Peter with Mia's address: %d %v, want 409 email_in_use naming Mia", r.status, r.body)
 	}
 }

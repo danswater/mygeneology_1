@@ -26,11 +26,17 @@ select exists (select 1 from ancestor where ancestor.id = sqlc.arg(child_id)::uu
 -- name: InsertParentLink :one
 insert into parent_link (parent_id, child_id, kind) values ($1, $2, $3) returning id;
 
+-- A link to a hidden person is kept for the restore, so it can't be changed
+-- or removed: it is not_found (AD-19).
 -- name: SetParentLinkKind :execrows
-update parent_link set kind = $2 where id = $1;
+update parent_link set kind = sqlc.arg(kind)
+where parent_link.id = sqlc.arg(id)::uuid
+    and not exists (select 1 from person p where p.id in (parent_link.parent_id, parent_link.child_id) and p.hidden_at is not null);
 
 -- name: DeleteParentLink :execrows
-delete from parent_link where id = $1;
+delete from parent_link
+where parent_link.id = sqlc.arg(id)::uuid
+    and not exists (select 1 from person p where p.id in (parent_link.parent_id, parent_link.child_id) and p.hidden_at is not null);
 
 -- Spouse links are stored in one order, so a pair is found in either order.
 -- name: SpouseLinkID :one
@@ -45,7 +51,11 @@ values (least(sqlc.arg(person_id)::uuid, sqlc.arg(spouse_id)::uuid),
 returning id;
 
 -- name: SetSpouseLinkStatus :execrows
-update spouse_link set status = $2 where id = $1;
+update spouse_link set status = sqlc.arg(status)
+where spouse_link.id = sqlc.arg(id)::uuid
+    and not exists (select 1 from person p where p.id in (spouse_link.person_a_id, spouse_link.person_b_id) and p.hidden_at is not null);
 
 -- name: DeleteSpouseLink :execrows
-delete from spouse_link where id = $1;
+delete from spouse_link
+where spouse_link.id = sqlc.arg(id)::uuid
+    and not exists (select 1 from person p where p.id in (spouse_link.person_a_id, spouse_link.person_b_id) and p.hidden_at is not null);

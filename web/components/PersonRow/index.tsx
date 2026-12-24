@@ -5,6 +5,10 @@ import { Avatar } from '@/components/Avatar';
 
 type PersonRowProps = {
   person: { id: string; firstName: string; lastName?: string; name: string; nickname?: string; birthYear?: number; photo?: { thumb?: string } };
+  /** The line under the name; "Born [year]" by default. */
+  detail?: React.ReactNode;
+  /** A control at the end of the row, such as Restore. A row with one does not open the profile. */
+  action?: React.ReactNode;
 };
 
 const styles = stylex.create({
@@ -17,7 +21,7 @@ const styles = stylex.create({
     color: colors.ink,
     display: 'flex',
     gap: space.sm,
-    minHeight: '64px',
+    minHeight: sizes.personRow,
     paddingBlock: space.xs,
     paddingInline: space.md,
     textDecoration: 'none',
@@ -26,6 +30,8 @@ const styles = stylex.create({
     outlineStyle: { default: 'none', ':focus-visible': 'solid' },
     outlineWidth: sizes.focusRing,
   },
+  still: { backgroundColor: colors.card },
+  who: { flexGrow: 1 },
   name: { fontWeight: fontWeight.strong },
   nickname: { color: colors.ink },
   detail: { color: colors.inkMuted, display: 'block', fontSize: fontSize.small },
@@ -37,18 +43,34 @@ const styles = stylex.create({
 });
 
 /**
- * One person found by name: photo or initials, the full name with the
- * nickname after a dot, and "Born [year]" below; opens the profile (E01-REQ-41).
+ * One person in a list: photo or initials, the full name with the nickname
+ * after a dot, and "Born [year]" below. It opens the profile (E01-REQ-41),
+ * unless it ends with an action instead.
  */
-export function PersonRow({ person }: PersonRowProps) {
-  return (
-    <Link href={`/people/${person.id}`} {...stylex.props(styles.row)}>
+export function PersonRow({ person, detail, action }: PersonRowProps) {
+  const below = detail ?? (person.birthYear ? `Born ${person.birthYear}` : undefined);
+  const content = (
+    <>
       <Avatar person={{ id: person.id, firstName: person.firstName, lastName: person.lastName }} photoUrl={person.photo?.thumb} alt="" size="row" />
-      <span>
+      <span {...stylex.props(styles.who)}>
         <span {...stylex.props(styles.name)}>{person.name}</span>
         {person.nickname ? <span {...stylex.props(styles.nickname)}> · {person.nickname}</span> : null}
-        {person.birthYear ? <span {...stylex.props(styles.detail)}>Born {person.birthYear}</span> : null}
+        {below ? <span {...stylex.props(styles.detail)}>{below}</span> : null}
       </span>
+    </>
+  );
+
+  if (action) {
+    return (
+      <div {...stylex.props(styles.row, styles.still)}>
+        {content}
+        {action}
+      </div>
+    );
+  }
+  return (
+    <Link href={`/people/${person.id}`} {...stylex.props(styles.row)}>
+      {content}
     </Link>
   );
 }

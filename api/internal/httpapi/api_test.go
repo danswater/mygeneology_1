@@ -76,10 +76,12 @@ func signedInAt(token string, t time.Time) string {
 	return parts[0] + "|" + parts[1] + "|" + strconv.FormatInt(t.Unix(), 10)
 }
 
-// fakeSessions records which Supabase users were signed out everywhere.
+// fakeSessions records which Supabase users were signed out everywhere; fail
+// makes the next calls fail, as a Supabase outage would.
 type fakeSessions struct {
 	mu    sync.Mutex
 	ended []endedSession
+	fail  bool
 }
 
 type endedSession struct {
@@ -90,8 +92,17 @@ type endedSession struct {
 func (f *fakeSessions) EndSessions(_ context.Context, userID *uuid.UUID, email string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.fail {
+		return errors.New("auth database unavailable")
+	}
 	f.ended = append(f.ended, endedSession{userID: userID, email: email})
 	return nil
+}
+
+func (f *fakeSessions) setFail(fail bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fail = fail
 }
 
 func (f *fakeSessions) endedFor() []endedSession {

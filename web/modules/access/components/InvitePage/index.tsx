@@ -1,13 +1,14 @@
 import * as stylex from '@stylexjs/stylex';
 import { colors, space } from '@/app/tokens.stylex';
 import { Card } from '@/components/Card';
+import type { components } from '@/lib/api';
 import type { Access } from '@/modules/access/services';
 import { fullName } from '@/utils';
 import { AccessCard } from './AccessCard';
 import { InviteForm } from './InviteForm';
 
 type InvitePageProps = {
-  person: { id: string; firstName: string; middleName?: string; lastName?: string; sex: 'male' | 'female' | 'unknown' };
+  person: Pick<components['schemas']['Person'], 'id' | 'firstName' | 'middleName' | 'lastName' | 'sex'>;
   access: Access;
 };
 

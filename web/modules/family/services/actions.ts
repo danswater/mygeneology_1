@@ -61,7 +61,10 @@ export async function removeLink(relation: LinkRelation, linkId: string): Promis
   return { kind: 'saved' };
 }
 
-/** People whose name holds the letters typed into the family picker; one letter finds nobody. */
+/**
+ * People whose name holds the letters typed, for the family picker and
+ * Search; one letter finds nobody. A viewer the API refuses gets refused.
+ */
 export async function findPeople(name: string): Promise<FindResult> {
   const query = name.trim();
   if (query.length < MIN_PICKER_LETTERS) {
@@ -78,7 +81,7 @@ export async function findPeople(name: string): Promise<FindResult> {
       throw error;
     }
     logger.info({ domain: 'family', context: 'findPeople', code: error.code, status: error.status });
-    return { kind: 'failed' };
+    return error.code === 'not_found' ? { kind: 'refused' } : { kind: 'failed' };
   }
 }
 

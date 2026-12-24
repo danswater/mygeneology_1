@@ -4,10 +4,12 @@ import { SearchPage } from '@/modules/search/components/SearchPage';
 import { RECORD_CHANGED } from '@/modules/hide/services';
 
 const findPeople = vi.fn();
-let params = new URLSearchParams();
+const refresh = vi.fn();
 
 vi.mock('@/modules/family/services/actions', () => ({ findPeople: (name: string) => findPeople(name) }));
-vi.mock('next/navigation', () => ({ useSearchParams: () => params, useRouter: () => ({ refresh: vi.fn() }) }));
+// The real router is one object for the page's life.
+const router = { refresh };
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
 }));
@@ -28,7 +30,8 @@ function type(value: string) {
 describe('SearchPage', () => {
   beforeEach(() => {
     findPeople.mockReset();
-    params = new URLSearchParams();
+    refresh.mockReset();
+    window.sessionStorage.clear();
     window.history.replaceState({}, '', '/search');
   });
 
@@ -41,7 +44,8 @@ describe('SearchPage', () => {
     type('Lo');
     expect(await screen.findByRole('list', { name: 'Matching people' })).toBeTruthy();
     expect(findPeople).toHaveBeenCalledWith('Lo');
-    expect(window.location.search).toBe('?q=Lo');
+    // The name stays out of the address (review decision, 2026-12-24).
+    expect(window.location.search).toBe('');
   });
 
   it('E01-REQ-41, Nickname in row, Birth year in row: name · nickname, "Born 1941", linked to the profile', async () => {
@@ -84,8 +88,8 @@ describe('SearchPage', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('comes back to the name in the address and looks again after a hide or restore', async () => {
-    params = new URLSearchParams('q=Lola');
+  it('comes back to the name the tab kept and looks again after a hide or restore', async () => {
+    window.sessionStorage.setItem('mygeneology:search-name', 'Lola');
     findPeople.mockResolvedValue({ kind: 'found', people: [LOLA] });
     render(<SearchPage />);
     expect(screen.getByRole('searchbox')).toHaveProperty('value', 'Lola');
@@ -93,5 +97,13 @@ describe('SearchPage', () => {
     findPeople.mockResolvedValue({ kind: 'found', people: [] });
     act(() => window.dispatchEvent(new Event(RECORD_CHANGED)));
     expect(await screen.findByText('Nobody matches “Lola”')).toBeTruthy();
+  });
+
+  it('a viewer refused mid-search gets the page read again, which shows Not available', async () => {
+    findPeople.mockResolvedValue({ kind: 'refused' });
+    render(<SearchPage />);
+    type('Lola');
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(screen.queryByText('We couldn\'t look that name up')).toBeNull();
   });
 });

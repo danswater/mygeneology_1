@@ -43,16 +43,25 @@ func (s *Service) Hide(ctx context.Context, viewer access.Viewer, id uuid.UUID) 
 		return shared.DBError("begin hide", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	rows, err := s.q.WithTx(tx).HidePerson(ctx, id)
+	q := s.q.WithTx(tx)
+	// Link writes take the same lock, so none links or changes the person's
+	// links while the hide commits (AD-19).
+	if err := q.LockLinks(ctx, linkLockKey); err != nil {
+		return shared.DBError("lock links", err)
+	}
+	// Access ends first: it takes the invitation lock before the person is
+	// hidden, so an invitation either commits before this hide starts or
+	// waits and finds the person hidden (AD-16).
+	ended, err := s.access.EndAccessTx(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	rows, err := q.HidePerson(ctx, id)
 	if err != nil {
 		return shared.DBError("hide person", err)
 	}
 	if rows == 0 {
 		return shared.ErrNotFound
-	}
-	ended, err := s.access.EndAccessTx(ctx, tx, id)
-	if err != nil {
-		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return shared.DBError("commit hide", err)
@@ -117,4 +126,15 @@ func (s *Service) Known(ctx context.Context, viewer access.Viewer, id uuid.UUID)
 		return shared.ErrNotFound
 	}
 	return nil
+}
+
+// Shown reports whether a person is in the record and not hidden. The viewer's
+// own person record counts as none while it is hidden, so the admin who hid
+// her own record lands on Welcome, not on a page she cannot open.
+func (s *Service) Shown(ctx context.Context, id uuid.UUID) (bool, error) {
+	shown, err := s.q.PersonExists(ctx, id)
+	if err != nil {
+		return false, shared.DBError("select person shown", err)
+	}
+	return shown, nil
 }

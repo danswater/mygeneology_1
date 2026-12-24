@@ -1,11 +1,12 @@
 import * as stylex from '@stylexjs/stylex';
 import { colors, space } from '@/app/tokens.stylex';
 import { Card } from '@/components/Card';
+import type { components } from '@/lib/api';
 import type { Access } from '@/modules/access/services';
 import { LocalDate } from '@/components/LocalDate';
 import { RemoveAccessButton } from './RemoveAccessButton';
 
-type AccessCardProps = { person: { id: string; firstName: string; sex: 'male' | 'female' | 'unknown' }; access: Access };
+type AccessCardProps = { person: Pick<components['schemas']['Person'], 'id' | 'firstName' | 'sex'>; access: Access };
 
 const styles = stylex.create({
   text: { color: colors.inkMuted, margin: 0 },

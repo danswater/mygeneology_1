@@ -220,6 +220,23 @@ func TestSiblingsStaySiblings(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Peter's family with Richard hidden = %v, want %v", got, want)
 	}
+	// Half and step siblings through hidden Richard keep their kinds too.
+	leo := h.person(map[string]any{"firstName": "Leo", "sex": "male", "livingStatus": "living"})
+	sam := h.person(map[string]any{"firstName": "Sam", "sex": "male", "livingStatus": "living"})
+	mustStatus(t, h.restore(f.richard), http.StatusNoContent)
+	mustStatus(t, h.linkParent(f.richard, leo, "biological"), http.StatusCreated)
+	mustStatus(t, h.linkParent(f.luz, leo, "biological"), http.StatusCreated)
+	mustStatus(t, h.linkParent(f.richard, sam, "step"), http.StatusCreated)
+	mustStatus(t, h.hide(f.richard), http.StatusNoContent)
+	got = got[:0]
+	for _, k := range h.familyAs(f.peter, f.peterToken) {
+		got = append(got, k.relation+":"+k.name+":"+k.kind)
+	}
+	slices.Sort(got)
+	want = []string{"parent:Ana:biological", "sibling:Leo:half", "sibling:Mia:full", "sibling:Sam:step"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Peter's family with Richard hidden = %v, want %v", got, want)
+	}
 	// Richard's own parents lose their child too.
 	if slices.Contains(familyIDs(h.familyAs(f.medy, h.admin)), f.richard) {
 		t.Fatal("Lola Medy's Family card still lists hidden Richard")
@@ -279,7 +296,59 @@ func TestTheAdminMayHideHerself(t *testing.T) {
 	if ended := h.sessions.endedFor(); len(ended) != 0 {
 		t.Fatalf("sessions ended = %+v, want the admin's left alone", ended)
 	}
+	// Her hidden record counts as none, so she lands on Welcome, not on it.
+	if _, linked := me.body["personId"]; linked || me.body["ownRecordHidden"] != true {
+		t.Fatalf("/me after hiding herself = %v, want no personId and ownRecordHidden", me.body)
+	}
 	h.addPerson("Someone", "", "unknown", 0)
+	mustStatus(t, h.restore(f.marie), http.StatusNoContent)
+	if me := h.do(http.MethodGet, "/me", h.admin, nil); me.body["personId"] != f.marie || me.body["ownRecordHidden"] != nil {
+		t.Fatalf("/me after restoring herself = %v, want her record again", me.body)
+	}
+}
+
+// AD-19: a hidden person's links are kept for the restore, so a stale page
+// can neither change nor remove them.
+func TestHiddenLinksStayForTheRestore(t *testing.T) {
+	h := newHarness(t)
+	f := newS4Family(h)
+	links := map[string]string{}
+	for _, k := range h.family(f.duplicate) {
+		links[k.relation] = k.linkID
+	}
+	for _, k := range h.family(f.mia) {
+		if k.relation == "parent" && k.id == f.richard {
+			links["parent"] = k.linkID
+		}
+	}
+	mustStatus(t, h.hide(f.duplicate), http.StatusNoContent)
+	mustStatus(t, h.hide(f.richard), http.StatusNoContent)
+
+	for _, c := range []struct{ method, path string }{
+		{http.MethodPatch, "/spouse-links/" + links["spouse"]},
+		{http.MethodDelete, "/spouse-links/" + links["spouse"]},
+		{http.MethodPatch, "/parent-links/" + links["parent"]},
+		{http.MethodDelete, "/parent-links/" + links["parent"]},
+	} {
+		body := map[string]any{"status": "current"}
+		if strings.HasPrefix(c.path, "/parent-links/") {
+			body = map[string]any{"kind": "adoptive"}
+		}
+		if c.method == http.MethodDelete {
+			body = nil
+		}
+		if r := h.do(c.method, c.path, h.admin, body); r.status != 404 || r.code() != shared.CodeNotFound {
+			t.Fatalf("%s %s on a hidden person's link: %d %v, want 404 not_found", c.method, c.path, r.status, r.body)
+		}
+	}
+	mustStatus(t, h.restore(f.duplicate), http.StatusNoContent)
+	mustStatus(t, h.restore(f.richard), http.StatusNoContent)
+	if got := summary(h.family(f.duplicate)); !reflect.DeepEqual(got, []string{"spouse:Ana:former"}) {
+		t.Fatalf("duplicate Richard's family after restore = %v, want his former wife Ana", got)
+	}
+	if !slices.Contains(summary(h.family(f.mia)), "parent:Richard:biological") {
+		t.Fatalf("Mia's family after restore = %v, want her father Richard, biological", summary(h.family(f.mia)))
+	}
 }
 
 func TestHiddenMatchesWarn(t *testing.T) {

@@ -61,8 +61,10 @@ func NewInvitations(service *Service, people People, inviter Inviter, removals *
 
 // Invite saves personID's email address as an invitation and emails it
 // (E01-REQ-04). Only a person who counts as living may be invited (E01-OQ-5);
-// anyone else gives invalid_field naming id. Another relative's address gives email_in_use naming that person
-// (E01-REQ-05). The same address resends; a new address replaces the old one,
+// anyone else gives invalid_field naming id. The address of another relative
+// who is invited or signed in gives email_in_use naming that person
+// (E01-REQ-05); a removed relative's address is free. The same address
+// resends, keeping the start of access; a new address replaces the old one,
 // which then signs in no more. Inviting a removed relative, with either
 // address, invites them again: only a sign-in made after this invitation gives
 // access (S4). A hidden person is not_found. A failed send keeps the
@@ -84,6 +86,19 @@ func (i *Invitations) Invite(ctx context.Context, viewer Viewer, personID uuid.U
 	}
 	if err := i.save(ctx, viewer, personID, email); err != nil {
 		return Access{}, err
+	}
+	// A removal that waited for this invitation's lock may have ended it
+	// again: then no link goes out. A hidden person is not_found; a plain
+	// Remove access leaves the person shown, with access removed.
+	saved, err := i.Access(ctx, viewer, personID)
+	if err != nil {
+		return Access{}, err
+	}
+	if saved.Status == AccessRemoved {
+		if _, err := i.people.Living(ctx, viewer, personID); err != nil {
+			return Access{}, err
+		}
+		return saved, nil
 	}
 	if err := i.send(ctx, personID, email); err != nil {
 		return Access{}, err
@@ -161,8 +176,9 @@ func (i *Invitations) save(ctx context.Context, viewer Viewer, personID uuid.UUI
 	if err := q.LockInvitation(ctx, personID); err != nil {
 		return shared.DBError("lock invitation", err)
 	}
-	// A hide takes the same lock until it commits, so this sees a hide that
-	// raced the check in Invite: a hidden person is never invited (AD-16).
+	// A hide takes the same lock before it hides the person, until it
+	// commits. A hide that took it first shows here; one that waits for it
+	// comes after this invitation, and ends it in turn (AD-16).
 	if living, err := i.people.Living(ctx, viewer, personID); err != nil {
 		return err
 	} else if !living {
@@ -175,6 +191,10 @@ func (i *Invitations) save(ctx context.Context, viewer Viewer, personID uuid.UUI
 		return emailInUse(holder)
 	case err != nil && !errors.Is(err, pgx.ErrNoRows):
 		return shared.DBError("select relative email", err)
+	}
+	// A removed relative's address is free (00005), and so is its user.
+	if err := q.ReleaseRemovedAddress(ctx, accessdb.ReleaseRemovedAddressParams{Email: email, PersonID: personID}); err != nil {
+		return shared.DBError("release removed address", err)
 	}
 	current, err := q.RelativeByPerson(ctx, personID)
 	switch {

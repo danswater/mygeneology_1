@@ -1026,8 +1026,13 @@ export interface components {
         Viewer: {
             /** @enum {string} */
             role: "admin" | "relative";
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The viewer's own person record; left out while it is hidden (S4).
+             */
             personId?: string;
+            /** @description True while the admin's own person record is hidden, so she restores it rather than adding herself again (S4). */
+            ownRecordHidden?: boolean;
         };
         Activity: {
             /** @example 2026-12 */
@@ -1042,7 +1047,7 @@ export interface components {
         };
     };
     responses: {
-        /** @description Error codes: not_found, possible_duplicate, young_parent, own_ancestor, death_before_birth, photo_refused, email_in_use, email_not_sent, database_unavailable, invalid_field. invalid_field (422) means a missing or invalid field; details.field names it (S1). young_parent (409) names the parent and their age at the child's birth in details { parentId, age } (S2). own_ancestor (422) has no details (S2). email_in_use (409) names the relative holding the address in details.personId (S3). email_not_sent (502) means the invitation is saved but its email failed (S3). possible_duplicate (409) lists details.matches, each { id, name, birthYear, sex } plus hidden: true for a hidden person, so the admin can restore instead of adding again (S4). */
+        /** @description Error codes: not_found, possible_duplicate, young_parent, own_ancestor, death_before_birth, photo_refused, email_in_use, email_not_sent, database_unavailable, invalid_field. invalid_field (422) means a missing or invalid field; details.field names it (S1). young_parent (409) names the parent and their age at the child's birth in details { parentId, age } (S2). own_ancestor (422) has no details (S2). email_in_use (409) names the invited or signed-in relative holding the address in details.personId (S3); a removed relative's address is free (S4). email_not_sent (502) means the invitation is saved but its email failed (S3). possible_duplicate (409) lists details.matches, each { id, name, birthYear, sex } plus hidden: true for a hidden person, so the admin can restore instead of adding again (S4). */
         Error: {
             headers: {
                 [name: string]: unknown;

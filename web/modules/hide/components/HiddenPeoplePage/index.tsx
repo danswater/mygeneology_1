@@ -1,10 +1,10 @@
 import * as stylex from '@stylexjs/stylex';
-import { colors, fontSize, fontWeight, sizes, space } from '@/app/tokens.stylex';
-import { Avatar } from '@/components/Avatar';
+import { colors, fontSize, space } from '@/app/tokens.stylex';
 import { Card } from '@/components/Card';
 import { CenteredMessage } from '@/components/CenteredMessage';
 import { Icon } from '@/components/Icon';
 import { LocalDate } from '@/components/LocalDate';
+import { PersonRow } from '@/components/PersonRow';
 import type { HiddenPerson } from '@/modules/hide/services';
 import { RestoreButton } from './RestoreButton';
 
@@ -13,21 +13,6 @@ type HiddenPeoplePageProps = { people: HiddenPerson[] };
 const styles = stylex.create({
   intro: { color: colors.inkMuted, marginBlock: 0 },
   list: { listStyle: 'none', margin: 0, padding: 0 },
-  row: {
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    borderBlockEndColor: colors.hairline,
-    borderBlockEndStyle: 'solid',
-    borderBlockEndWidth: sizes.hairline,
-    display: 'flex',
-    gap: space.sm,
-    minHeight: '64px',
-    paddingBlock: space.xs,
-    paddingInline: space.md,
-  },
-  who: { flexGrow: 1 },
-  name: { display: 'block', fontWeight: fontWeight.strong },
-  detail: { color: colors.inkMuted, display: 'block', fontSize: fontSize.small },
   lock: { alignItems: 'center', color: colors.inkMuted, display: 'flex', fontSize: fontSize.caption, gap: space.xxs, paddingBlock: space.xs, paddingInline: space.md },
 });
 
@@ -46,15 +31,16 @@ export function HiddenPeoplePage({ people }: HiddenPeoplePageProps) {
         <>
           <ul aria-label="Hidden people" {...stylex.props(styles.list)}>
             {people.map((person) => (
-              <li key={person.id} {...stylex.props(styles.row)}>
-                <Avatar person={avatarPerson(person)} alt="" size="row" />
-                <span {...stylex.props(styles.who)}>
-                  <span {...stylex.props(styles.name)}>{person.name}</span>
-                  <span {...stylex.props(styles.detail)}>
-                    {person.birthYear ? `Born ${person.birthYear} · ` : ''}hidden <LocalDate iso={person.hiddenAt} />
-                  </span>
-                </span>
-                <RestoreButton personId={person.id} name={person.name} />
+              <li key={person.id}>
+                <PersonRow
+                  person={rowPerson(person)}
+                  detail={
+                    <>
+                      {person.birthYear ? `Born ${person.birthYear} · ` : ''}hidden <LocalDate iso={person.hiddenAt} />
+                    </>
+                  }
+                  action={<RestoreButton personId={person.id} name={person.name} />}
+                />
               </li>
             ))}
           </ul>
@@ -69,8 +55,8 @@ export function HiddenPeoplePage({ people }: HiddenPeoplePageProps) {
 
 // Helpers
 
-/** Two initials from the full name: its first and last words (DESIGN.md, Avatar). */
-function avatarPerson(person: HiddenPerson): { id: string; firstName: string; lastName?: string } {
+/** The row's person, with two initials from the full name: its first and last words (DESIGN.md, Avatar). */
+function rowPerson(person: HiddenPerson): { id: string; firstName: string; lastName?: string; name: string } {
   const words = person.name.trim().split(/\s+/);
-  return { id: person.id, firstName: words[0] ?? '', lastName: words.length > 1 ? words[words.length - 1] : undefined };
+  return { id: person.id, name: person.name, firstName: words[0] ?? '', lastName: words.length > 1 ? words[words.length - 1] : undefined };
 }

@@ -59,6 +59,7 @@ type Relative struct {
 	Status     string
 	InvitedAt  pgtype.Timestamptz
 	RemovedAt  pgtype.Timestamptz
+	AccessFrom pgtype.Timestamptz
 }
 
 type SpouseLink struct {

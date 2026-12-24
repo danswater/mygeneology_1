@@ -27,7 +27,8 @@ export type LinkResult =
   | { kind: 'offline' }
   | { kind: 'notFound' };
 
-export type FindResult = { kind: 'found'; people: FoundPerson[] } | { kind: 'offline' } | { kind: 'failed' };
+/** A name lookup's reply; refused means the API no longer knows the viewer, such as a removed relative. */
+export type FindResult = { kind: 'found'; people: FoundPerson[] } | { kind: 'offline' } | { kind: 'refused' } | { kind: 'failed' };
 
 /** A banner to show after a link call: what happened, in the family's words. */
 export type Outcome = LinkResult | { kind: 'linked'; name: string } | { kind: 'removed'; name: string };

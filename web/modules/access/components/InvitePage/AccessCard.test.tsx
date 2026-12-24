@@ -32,6 +32,19 @@ describe('AccessCard', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   });
 
+  it.each([
+    ['failed', "We couldn't remove Peter's access. Try again."],
+    ['offline', 'MyGeneology is resting. Try again in a few minutes.'],
+  ] as const)('a %s removal says so and keeps Remove access on offer', async (kind, message) => {
+    removeAccess.mockResolvedValue({ kind });
+    render(<AccessCard person={PETER} access={{ status: 'active', email: 'peter@example.com' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove access' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(message);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove access' })).toBeTruthy();
+  });
+
   it('Removed access card: says how to give access again, with no Remove access', () => {
     render(<AccessCard person={PETER} access={{ status: 'removed', email: 'peter@example.com' }} />);
     expect(screen.getByText("Peter can't sign in. Invite again to give access.")).toBeTruthy();

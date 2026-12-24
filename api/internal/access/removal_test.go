@@ -2,6 +2,7 @@ package access
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"testing"
 	"time"
@@ -91,5 +92,24 @@ func TestSignedInAt(t *testing.T) {
 				t.Fatalf("signedInAt = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestSignedInAtFromASupabaseToken reads the claims as a refreshed Supabase
+// access token carries them, so the amr field names are checked too.
+func TestSignedInAtFromASupabaseToken(t *testing.T) {
+	payload := `{
+		"sub": "6f1c2a44-1d3e-4b8a-9c55-2f7e0d9b1a10",
+		"email": "peter@example.com",
+		"role": "authenticated",
+		"iat": 1800003000,
+		"amr": [{"method": "otp", "timestamp": 1800000000}]
+	}`
+	var claims supabaseClaims
+	if err := json.Unmarshal([]byte(payload), &claims); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := claims.signedInAt(), time.Unix(1_800_000_000, 0); !got.Equal(want) {
+		t.Fatalf("signedInAt = %v, want the sign-in %v, not the refresh", got, want)
 	}
 }

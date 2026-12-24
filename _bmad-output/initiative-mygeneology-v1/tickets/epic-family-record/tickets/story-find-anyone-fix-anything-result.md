@@ -72,7 +72,7 @@ context:
 | Design — Nobody hidden | `web/modules/hide/components/HiddenPeoplePage/index.tsx:42` | `HiddenPeoplePage` test; e2e | Pass |
 | E01-REQ-24 — Restore | `api/internal/record/hide.go:67` | `TestHideAndRestore`; e2e "E01-REQ-24" | Pass: former husband again |
 | E01-REQ-25 — Restore needs a new invitation | `api/internal/record/hide.go:37` | `TestHidingARelativeEndsAccess` | Pass |
-| Design — Restored relative's reply | `api/internal/access/removal.go:55` | `TestHidingARelativeEndsAccess`; e2e "E01-REQ-25" (Mailpit) | Pass: 202, no email |
+| Design — Restored relative's reply | `api/internal/access/invitation.go:157` (CanSignIn: invited or signed-in only) | `TestHidingARelativeEndsAccess`; e2e "E01-REQ-25" (Mailpit) | Pass: 202, no email |
 | AD-16 — Admin only (hide, restore, list) | `api/internal/record/hide.go:37`, `:67`, `:82` | `TestHideAndRemoveNeedTheAdmin` | Pass: 404, nothing changed |
 | E01-REQ-08 — Remove access | `api/internal/access/invitation.go:122` | `TestRemoveAccess`; e2e "E01-REQ-08" | Pass |
 | Design — Confirm before removing | `web/modules/access/components/InvitePage/RemoveAccessButton.tsx:60` | `AccessCard` tests; e2e | Pass |
@@ -107,7 +107,10 @@ Commands, run after the last edit:
 - Ruling: the migration's Down drops `unaccent` too.
 - Ruling: the Undo note lives in the signed-in layout and in sessionStorage, so it outlasts the move back. The previous screen is read again after it shows. When that screen belongs to the hidden person, the admin goes to her own profile.
 - Ruling: search rows read "Born [year]" with no "about"; `SearchResult` has no about flag.
-- Ruling: `contract.yaml` still says `minLength: 2` on `GET /people` `name`; `api/openapi.yaml` (canonical) drops it so "L" gives 200 with an empty list, as the story's Two letters row asks. Winston updates `contract.yaml`.
+- Ruling: `contract.yaml` still says `minLength: 2` on `GET /people` `name`; `api/openapi.yaml` (canonical) drops it so "L" gives 200 with an empty list, as the story's Two letters row asks. Winston updates `contract.yaml`, with three more differences `api/openapi.yaml` (canonical) has: `HiddenPerson` lists `id`, `name` and `hiddenAt` as required; hide, restore, `GET /hidden-people` and `DELETE /people/{id}/access` add 404; and a `possible_duplicate` match carries `hidden: true` for a hidden person.
+- Ruling (code review, 2026-12-24): migration 00005 adds `relative.access_from`, the start of a relative's current access; a sign-in counts only when it began since then, on the first claim and on every request. A resend leaves it; a new invitation after a removal or a new address moves it. The same migration frees a removed relative's address (partial unique index). Winston adds both to AD-16 and the data schema.
+- Ruling (code review, 2026-12-24): `/me` leaves out `personId` while the viewer's own record is hidden, so the admin who hides herself lands on Welcome.
+- Ruling (code review, 2026-12-24): Search keeps the name in the tab's `sessionStorage`, not in `?q=`, so no name reaches request logs or history; signing out clears it. The design's "Back returns to the same results" still holds.
 
 ## Review
 
@@ -128,3 +131,49 @@ Commands, run after the last edit:
   - That `unaccent` resolves on the API's `search_path`.
   - Check each on the hosted project before going live (story 1.7).
 - Accepted as is, matching the codebase: ConfirmSheet has no focus trap, like the Menu sheet. The Restore buttons share one name, with a `title` for each person.
+
+## Code Review
+
+### 2026-12-24
+
+> **Code review complete.** 5 `decision-needed` (all resolved to `patch`), 17 `patch`, 0 `defer`, 24 rejected.
+
+Level: high. Target: branch `feat/5-find-anyone-fix-anything` (b34a343..3138d4f), sharded, cleanroom checkout. Eleven fresh reviewers on the session model; every lens covered its slice.
+
+- [x] [Review][Patch] (Decided 2026-12-24: option a, access-start time on claim) Old sessions of a re-invited relative come back — `RelativeByAuthUser` matches `auth_user_id` only [api/internal/access/sql/relative.sql:4]. After a re-invite and a fresh claim, every pre-removal session of the same Supabase user works again (for its access token's hour, or for good when ending sessions failed). `TestInviteARemovedRelativeAgain` passes only because `relativeToken` mints a new user id [api/internal/httpapi/remove_access_test.go:84]; comments at relative.sql:8-11 and invitation.go:66-68 overclaim. Options: (a) store an access-start time on claim and require `signed_in_at >=` it in `RelativeByAuthUser`; (b) accept, fix the test to reuse Peter's user id, and correct the comments. Recommended: (a) — the story's high risk is a removed relative's old phone.
+- [x] [Review][Patch] (Decided 2026-12-24: option a, partial unique index migration) A removed or hidden relative's address stays taken — `relative.email` is unique across every status [api/migrations/00003_relative.sql:10] and `EmailHolder` ignores status, so inviting another person with it gives `email_in_use`; for a hidden holder the web banner names nobody (`GET /people/{id}` is 404). Options: (a) a new migration with a partial unique index excluding `removed`, and `EmailHolder` skipping removed rows; (b) release the address on removal; (c) keep, and make the banner say the holder is hidden. Recommended: (a) — keeps the row and frees the address.
+- [x] [Review][Patch] (Decided 2026-12-24: option a, hidden own record counts as none) The admin who hides her own linked record lands on Not available — `/me` still returns the hidden `personId`, so `/` and "Go to my profile" loop to it. Options: (a) leave a hidden person out of the viewer's `personId` so she lands on Welcome; (b) refuse Hide on her own record in the web; (c) send her to Hidden people. Recommended: (a) — keeps the owner's decision that she may hide herself.
+- [x] [Review][Patch] (Decided 2026-12-24: option a, name kept out of the URL; applied with the tab's sessionStorage, since Next.js drops custom history.state on every refresh) [Spec conflict] Searched names go into the URL as `?q=` [web/modules/search/components/SearchPage/useSearch.ts:38] and so into Cloud Run request logs and browser history, against "never log names". Options: (a) keep the name in `history.state` instead of the URL; (b) keep `?q=` and accept it. Recommended: (a) — Back still returns to the results.
+- [x] [Review][Patch] (Decided 2026-12-24: option a, re-read status, skip send) Hide racing an invite still emails the link — `save` holds the lock, reads `Living` on the pool (sees the uncommitted hide as shown) and commits; the hide then removes the row; `Invite` still sends and returns 200 with status `removed` [api/internal/access/invitation.go:85]. Options: (a) re-read the status after `save` and skip the send with not_found when removed; (b) take `LockInvitation` before `HidePerson` and accept the leftover email window. Recommended: (a).
+- [x] [Review][Patch] Link writes by link id ignore hidden people: a stale tab deletes a hidden person's link, lost on Restore; Hide does not take `LockLinks` [api/internal/record/sql/links.sql:29]
+- [x] [Review][Patch] Session ending runs on the request context after commit; a disconnect cancels it — use `context.WithoutCancel` [api/internal/access/removal.go:77]
+- [x] [Review][Patch] A removed relative typing on an open Search page gets "Try again" forever and is not signed out; `findPeople` maps not_found to failed [web/modules/family/services/actions.ts:77]
+- [x] [Review][Patch] Back after Hide can leave MyGeneology: `history.length > 1` counts other sites and Sign in [web/modules/hide/components/HideButton/index.tsx:81]
+- [x] [Review][Patch] A second tap on Hide after success goes back two screens: the sheet stays enabled until unmount [web/modules/hide/components/HideButton/index.tsx:39]
+- [x] [Review][Patch] The "Undo restores" e2e test clicks the 8-second note left by the previous test [tests/e2e/find-and-fix.spec.ts:145]
+- [x] [Review][Patch] No test that offline or no token never signs a viewer out [web/modules/access/services/index.ts:32]
+- [x] [Review][Patch] No tests for the failed and offline paths of Remove access and Restore [web/modules/access/components/InvitePage/RemoveAccessButton.tsx:33]
+- [x] [Review][Patch] No test that Hide and Remove still give 204 and end access when ending sessions fails [api/internal/httpapi/api_test.go:90]
+- [x] [Review][Patch] No test decodes a Supabase-shaped token for the `amr` sign-in time [api/internal/access/token.go:34]
+- [x] [Review][Patch] Siblings over a hidden parent tested only as full siblings; the story names half and step too [api/internal/httpapi/hide_test.go:210]
+- [x] [Review][Patch] `useSearch` repeats `useFamilyPicker`'s sequenced lookup; share one hook [web/modules/search/components/SearchPage/useSearch.ts:23]
+- [x] [Review][Patch] Restore from Hidden people leaves a stale "is hidden. Undo" note [web/modules/hide/components/HiddenPeoplePage/RestoreButton.tsx:26]
+- [x] [Review][Patch] `Sex` union declared by hand and literal `minHeight: '64px'`, against the coding standards [web/modules/hide/components/HideButton/index.tsx:16]
+- [x] [Review][Patch] Hide, Remove access and Undo outcome and navigation logic sits in components, not hooks [web/modules/hide/components/HideButton/index.tsx:79]
+- [x] [Review][Patch] Hidden people rows copy `PersonRow`'s row style [web/modules/hide/components/HiddenPeoplePage/index.tsx:24]
+- [x] [Review][Patch] Rulings hand-off misses the other contract.yaml drift (HiddenPerson required, new 404s, `hidden` flag); the proof row for "Restored relative's reply" cites removal.go:55, not `CanSignIn` [_bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/tickets/story-find-anyone-fix-anything-result.md:101]
+
+Rejected (24): AD-16 session delete (owner ruling); routes without Not available (every page load goes through it; typed Search is a patch above); Peter's hide and restore and the hidden match proven at API and component level; wording and rune counting (low); restore keeps access removed (E01-REQ-25); sign-out redirect on Not available (low, lands on Sign in); ConfirmSheet focus (settled in prior review); hosted `auth.sessions` grant, `amr` stability, `unaccent` schema and Down (settled: NOT VERIFIED for story 1.7, Down is a ruling); invite pool nesting (MaxConns 8, one admin); resend racing a first claim (low, `/me` claims at once); unaccent vs `foldName` (separate features); `web/AGENTS.md` (written by `next dev`).
+
+Applied 2026-12-24, all 22 items, uncommitted in the working tree. Checks run fresh after the last edit:
+- `go generate ./...` (api), `npm run generate` (web): regenerated, no hand edits.
+- `go test -race ./...` against the local stack, migrated to 00005: pass. With each fix reverted, `TestInviteARemovedRelativeAgain`, `TestARemovedRelativesAddressIsFree`, `TestTheAdminMayHideHerself` and `TestHiddenLinksStayForTheRestore` failed.
+- `golangci-lint run ./...`: 0 issues. Web `npm run lint`, `npm run typecheck`, `npm test`: pass (143 tests). `tests` typecheck: pass.
+- `npx playwright test`: 43 passed.
+- Not tested by a behaviour test: the hide-versus-invite race (race only).
+
+Gap sweep after the fixes (one fresh reviewer on the full diff since b34a343): 3 confirmed, all fixed and re-verified.
+- [x] [Review][Patch] The invite re-check alone left a window: Hide took the invitation lock only after hiding. Hide now ends access (and takes the lock) before it hides the person; a plain Remove access racing an invite gives 200 removed with no email, not 404 [api/internal/record/hide.go:44]
+- [x] [Review][Patch] With her own record hidden the admin landed on "Add yourself first" and could add a second record of herself. `/me` adds `ownRecordHidden`; Welcome shows "Your own record is hidden." with Hidden people, and `/people/new?self=1` no longer adds herself [web/app/(signed-in)/welcome/page.tsx:13]
+- [x] [Review][Patch] Migration 00005's Down failed once an address was reused; it now deletes the removed duplicate rows first [api/migrations/00005_relative_access_start_and_free_address.sql:26]
+- Checks after these: `go test -race ./...` pass, golangci-lint 0 issues, goose down/up of 00005 on the local stack OK, web lint/typecheck/144 unit tests pass, `npx playwright test` 43 passed.

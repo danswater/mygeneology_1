@@ -1,5 +1,6 @@
 export * from './components/AdminRefusal';
 export * from './components/AddYourselfFirst';
+export * from './components/RestoreYourselfFirst';
 export * from './components/CheckEmailPage';
 export * from './components/SignInLayout';
 export * from './components/SignInLinkPage';

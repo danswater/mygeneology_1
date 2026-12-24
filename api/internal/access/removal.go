@@ -40,7 +40,7 @@ type Removals struct {
 	service  *Service
 	sessions SessionEnder
 	logger   *slog.Logger
-	// timeout bounds the session call, which runs inside the request.
+	// timeout bounds ending the sessions, which runs after the request's commit.
 	timeout time.Duration
 }
 
@@ -67,6 +67,10 @@ func (r *Removals) endAccess(ctx context.Context, q *accessdb.Queries, personID 
 	if err != nil {
 		return Ended{}, shared.DBError("remove relative", err)
 	}
+	if row.AddressMoved {
+		// Another relative now holds the address, and its sessions are theirs.
+		return Ended{}, nil
+	}
 	return Ended{personID: personID, authUserID: row.AuthUserID, email: row.Email}, nil
 }
 
@@ -74,10 +78,14 @@ func (r *Removals) endAccess(ctx context.Context, q *accessdb.Queries, personID 
 // is already saved, so every next request is refused whatever happens here;
 // a failure is logged, not returned. The admin's own sign-in is never ended:
 // hiding her own person record or removing its access leaves her the admin.
+// It outlives the request: a caller that hangs up after the commit still
+// gets its relative signed out.
 func (r *Removals) EndSessions(ctx context.Context, ended Ended) {
 	if ended.email == "" {
 		return
 	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.timeout)
+	defer cancel()
 	isAdmin, err := r.isAdmin(ctx, ended)
 	if err != nil {
 		r.logFailure(ctx, ended, "admin check failed")
@@ -86,8 +94,6 @@ func (r *Removals) EndSessions(ctx context.Context, ended Ended) {
 	if isAdmin {
 		return
 	}
-	ctx, cancel := context.WithTimeout(ctx, r.timeout)
-	defer cancel()
 	if err := r.sessions.EndSessions(ctx, ended.authUserID, ended.email); err != nil {
 		r.logFailure(ctx, ended, "sessions not ended")
 	}

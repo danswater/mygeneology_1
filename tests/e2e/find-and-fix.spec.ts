@@ -123,11 +123,12 @@ test('Accents ignored and E01-REQ-42: "Pena" finds Tita Luz Peña; "Lolo Pepe" f
   await expect(peter.getByText('Try a first name, last name or nickname.')).toBeVisible();
 });
 
-test('Confirm before hiding, Undo: Tita Marie hides the duplicate Richard from search and goes back with an Undo note', async () => {
+test('Confirm before hiding, Undo, Undo restores: Tita Marie hides the duplicate Richard from search, goes back with an Undo note and undoes it', async () => {
   await admin.goto('/search');
   await search(admin, 'Richard');
   await expect(row(admin, /Richard Reyes/)).toHaveCount(2);
-  await admin.goto(`/search?q=Richard`);
+  // The name stays out of the address, so it never reaches a request log.
+  await expect(admin).toHaveURL(/\/search$/);
   await admin.locator(`a[href="/people/${ids.duplicate}"]`).click();
   await expect(admin).toHaveURL(new RegExp(`/people/${ids.duplicate}$`));
 
@@ -136,13 +137,14 @@ test('Confirm before hiding, Undo: Tita Marie hides the duplicate Richard from s
   await expect(sheet).toContainText('He and his family links disappear for everyone. You can restore him from Hidden people.');
   await sheet.getByRole('button', { name: 'Hide' }).click();
 
-  await expect(admin).toHaveURL(/\/search\?q=Richard$/);
+  // Back to the same search, read again.
+  await expect(admin).toHaveURL(/\/search$/);
+  await expect(admin.getByRole('searchbox', { name: 'Search people by name' })).toHaveValue('Richard');
   await expect(admin.getByRole('status').filter({ hasText: 'is hidden' })).toHaveText('Richard Reyes is hidden.Undo');
   await expect(row(admin, /Richard Reyes/)).toHaveCount(1);
   await expect(admin.locator(`a[href="/people/${ids.duplicate}"]`)).toHaveCount(0);
-});
 
-test('Undo restores: Undo brings the duplicate back to search and to Ana\'s Family card', async () => {
+  // Undo, inside the note's 8 seconds.
   await admin.getByRole('button', { name: 'Undo' }).click();
   await expect(admin.getByRole('status').filter({ hasText: 'is hidden' })).toHaveCount(0);
   await expect(row(admin, /Richard Reyes/)).toHaveCount(2);
@@ -168,7 +170,8 @@ test('E01-REQ-22, Hidden page: hidden, the duplicate is gone from Ana\'s card an
     expect(await familyCardNames(page)).not.toContain('Former husband');
     await page.goto(`/people/${ids.duplicate}`);
     await expect(page.getByRole('heading', { name: "This page isn't available" })).toBeVisible();
-    await page.goto('/search?q=Richard');
+    await page.goto('/search');
+    await search(page, 'Richard');
     await expect(row(page, /Richard Reyes/)).toHaveCount(1);
   }
 });
@@ -190,6 +193,9 @@ test('E01-REQ-24, Hidden people page: Tita Marie restores the duplicate from Men
 });
 
 test('Confirm before removing, Removed access card, E01-REQ-08: Tita Marie removes Peter; his next tap is not available and signs him out', async () => {
+  // Peter has Search open on his second phone while his access is removed.
+  await peterTablet.goto('/search');
+  await expect(peterTablet.getByRole('searchbox', { name: 'Search people by name' })).toBeVisible();
   await admin.goto(`/people/${ids.peter}/invite`);
   await expect(admin.getByText('Peter has signed in and can open MyGeneology.')).toBeVisible();
   await admin.getByRole('button', { name: 'Remove access' }).click();
@@ -214,8 +220,8 @@ test('Confirm before removing, Removed access card, E01-REQ-08: Tita Marie remov
   await peter.goto(`/people/${ids.medy}`);
   await expect(peter).toHaveURL(/\/sign-in$/);
 
-  // Search makes no call of its own, and still refuses him and signs him out.
-  await peterTablet.goto('/search');
+  // Typing on the Search page he already had open refuses him and signs him out too.
+  await search(peterTablet, 'Lola');
   await expect(peterTablet.getByRole('heading', { name: "This page isn't available" })).toBeVisible();
   await expect(peterTablet.getByRole('searchbox')).toHaveCount(0);
   await expect
@@ -261,4 +267,22 @@ test('Invite again, Fresh sign-in after re-invite: Peter invited again signs in 
   await expect(phone.page).toHaveURL(new RegExp(`/people/${ids.peter}$`));
   await expect(phone.page.getByText('This is you')).toBeVisible();
   await phone.context.close();
+});
+
+test('The admin may hide herself: hiding her own record takes her to Welcome, which sends her to Hidden people to restore it', async () => {
+  await admin.goto(`/people/${ids.marie}`);
+  await admin.getByRole('button', { name: 'Hide Marie from the family record' }).click();
+  await admin.getByRole('alertdialog').getByRole('button', { name: 'Hide' }).click();
+  await expect(admin.getByRole('status').filter({ hasText: 'Marie Reyes is hidden' })).toBeVisible();
+  await admin.goto('/');
+  await expect(admin).toHaveURL(/\/welcome$/);
+  // She restores herself rather than adding a second record of herself.
+  await expect(admin.getByRole('heading', { name: 'Your own record is hidden.' })).toBeVisible();
+  await expect(admin.getByRole('link', { name: /Add yourself/ })).toHaveCount(0);
+  await admin.getByRole('link', { name: 'Hidden people' }).click();
+  await expect(admin).toHaveURL(/\/hidden$/);
+  await admin.getByRole('list', { name: 'Hidden people' }).getByRole('button', { name: 'Restore' }).click();
+  await expect(admin.getByRole('heading', { name: 'Nobody is hidden' })).toBeVisible();
+  await admin.goto('/');
+  await expect(admin).toHaveURL(new RegExp(`/people/${ids.marie}$`));
 });
