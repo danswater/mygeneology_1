@@ -48,6 +48,7 @@ type Person struct {
 	PhotoID      *uuid.UUID
 	CreatedAt    pgtype.Timestamptz
 	UpdatedAt    pgtype.Timestamptz
+	HiddenAt     pgtype.Timestamptz
 }
 
 type Relative struct {

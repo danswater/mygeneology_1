@@ -12,7 +12,7 @@ import (
 	"github.com/danswater/mygeneology_1/api/internal/shared"
 )
 
-// Name lookup limits for the family picker.
+// Name lookup limits for search and the family picker (E01-REQ-40).
 const (
 	minSearchLetters = 2
 	maxSearchResults = 20
@@ -29,12 +29,12 @@ type SearchResult struct {
 	Photo     *PhotoLinks
 }
 
-// Search finds up to 20 people whose first, middle, last or nickname holds
-// name, ignoring case. Fewer than two letters finds nobody. In S2 only the
-// admin searches, for the family picker; S4 adds the Search tab and
-// accent-insensitive matching (E01-REQ-40 to E01-REQ-42).
+// Search finds up to 20 shown people whose first, middle, last or nickname
+// holds name, ignoring case and accents (E01-REQ-40). Fewer than two letters
+// after trimming finds nobody. The admin and every invited or signed-in
+// relative may search; hidden people never appear (AD-19).
 func (s *Service) Search(ctx context.Context, viewer access.Viewer, name string) ([]SearchResult, error) {
-	if !viewer.IsAdmin() {
+	if !viewer.IsAdmin() && !viewer.IsRelative() {
 		return nil, shared.ErrNotFound
 	}
 	name = strings.TrimSpace(name)

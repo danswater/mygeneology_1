@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { LocalDate } from '@/modules/access/components/InvitePage/LocalDate';
+import { LocalDate } from '@/components/LocalDate';
 
 // 23:30 UTC on 23 December is already 24 December in Manila.
 const ISO = '2026-12-23T23:30:00Z';

@@ -4,6 +4,7 @@ import { Avatar } from '@/components/Avatar';
 import { ButtonLink } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Icon } from '@/components/Icon';
+import { HideButton } from '@/modules/hide';
 import { FamilyCard } from '@/modules/person/components/FamilyCard';
 import type { Person } from '@/modules/person/services';
 import { formatPartialDate, fullName } from '@/utils';
@@ -112,6 +113,7 @@ export function ProfilePage({ person, isAdmin }: ProfilePageProps) {
         </Card>
       ) : null}
       <FamilyCard personId={person.id} family={person.family} isAdmin={isAdmin} />
+      {isAdmin ? <HideButton person={person} name={name} /> : null}
     </>
   );
 }

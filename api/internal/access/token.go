@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/MicahParks/keyfunc/v3"
 	"github.com/golang-jwt/jwt/v5"
@@ -30,7 +31,31 @@ func NewJWKSVerifier(ctx context.Context, jwksURL, issuer string) (*JWKSVerifier
 type supabaseClaims struct {
 	Email string `json:"email"`
 	Role  string `json:"role"`
+	// AMR lists how and when the session signed in. A refreshed token keeps
+	// the times, so they tell when the person last opened a link.
+	AMR []amrEntry `json:"amr"`
 	jwt.RegisteredClaims
+}
+
+// amrEntry is one sign-in method and its time, in Unix seconds.
+type amrEntry struct {
+	Timestamp int64 `json:"timestamp"`
+}
+
+// signedInAt is the latest sign-in in the token's amr list, else when the
+// token was issued.
+func (c supabaseClaims) signedInAt() time.Time {
+	var latest int64
+	for _, m := range c.AMR {
+		latest = max(latest, m.Timestamp)
+	}
+	if latest > 0 {
+		return time.Unix(latest, 0)
+	}
+	if c.IssuedAt != nil {
+		return c.IssuedAt.Time
+	}
+	return time.Time{}
 }
 
 // Verify checks the token's signature, expiry, issuer and audience.
@@ -52,5 +77,5 @@ func (v *JWKSVerifier) Verify(_ context.Context, token string) (Claims, error) {
 	if err != nil {
 		return Claims{}, fmt.Errorf("token subject: %w", err)
 	}
-	return Claims{UserID: userID, Email: claims.Email}, nil
+	return Claims{UserID: userID, Email: claims.Email, SignedInAt: claims.signedInAt()}, nil
 }

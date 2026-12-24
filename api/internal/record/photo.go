@@ -127,8 +127,14 @@ func (s *Service) SetPhoto(ctx context.Context, viewer access.Viewer, personID u
 	if err := s.photos.store.Upload(ctx, ref.ThumbPath(), thumb); err != nil {
 		return PhotoLinks{}, fmt.Errorf("upload thumb photo: %w", err)
 	}
-	if err := s.q.SetPersonPhoto(ctx, recorddb.SetPersonPhotoParams{ID: personID, PhotoID: ref.PhotoID}); err != nil {
+	rows, err := s.q.SetPersonPhoto(ctx, recorddb.SetPersonPhotoParams{ID: personID, PhotoID: ref.PhotoID})
+	if err != nil {
 		return PhotoLinks{}, shared.DBError("set photo_id", err)
+	}
+	if rows == 0 {
+		// Hidden (or gone) while the photo was processed (AD-19).
+		s.deleteFiles(ctx, ref)
+		return PhotoLinks{}, shared.ErrNotFound
 	}
 	if oldPhoto != nil {
 		s.deleteFiles(ctx, PhotoRef{PersonID: personID, PhotoID: *oldPhoto})
@@ -152,8 +158,12 @@ func (s *Service) RemovePhoto(ctx context.Context, viewer access.Viewer, personI
 	if oldPhoto == nil {
 		return nil
 	}
-	if err := s.q.ClearPersonPhoto(ctx, personID); err != nil {
+	rows, err := s.q.ClearPersonPhoto(ctx, personID)
+	if err != nil {
 		return shared.DBError("clear photo_id", err)
+	}
+	if rows == 0 {
+		return shared.ErrNotFound // hidden since the photo id was read (AD-19)
 	}
 	s.deleteFiles(ctx, PhotoRef{PersonID: personID, PhotoID: *oldPhoto})
 	return nil

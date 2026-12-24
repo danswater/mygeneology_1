@@ -415,8 +415,9 @@ func TestPeopleByName(t *testing.T) {
 			}
 		})
 	}
-	if r := h.do(http.MethodGet, "/people?name=G", h.admin, nil); r.status != 422 {
-		t.Fatalf("one letter: %d, want 422", r.status)
+	// S4: fewer than two letters is an empty list, not a refused request.
+	if r := h.doList(http.MethodGet, "/people?name=G", h.admin); r.status != 200 || len(r.items) != 0 {
+		t.Fatalf("one letter: %d %v, want 200 and no people", r.status, r.items)
 	}
 }
 

@@ -6,6 +6,8 @@ import type { Person } from '@/modules/person/services';
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }));
+vi.mock('@/modules/hide/services/actions', () => ({ hidePerson: vi.fn(), restorePerson: vi.fn() }));
 
 const LOCK = 'Full birth date is private while living';
 
@@ -109,5 +111,13 @@ describe('ProfilePage for the admin', () => {
     render(<ProfilePage person={{ ...ANDO_FOR_PETER, livingStatus: 'deceased' }} isAdmin />);
     expect(screen.queryByText('Invite')).toBeNull();
     expect(screen.getByText('Deceased')).toBeTruthy();
+  });
+
+  it('Hide: offers the admin Hide on a profile, and a relative never', () => {
+    const { unmount } = render(<ProfilePage person={LOLA_FOR_ADMIN} isAdmin />);
+    expect(screen.getByRole('button', { name: 'Hide Remedios from the family record' })).toBeTruthy();
+    unmount();
+    render(<ProfilePage person={LOLA_FOR_PETER} isAdmin={false} />);
+    expect(screen.queryByRole('button', { name: /Hide/ })).toBeNull();
   });
 });

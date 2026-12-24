@@ -9,9 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/danswater/mygeneology_1/api/internal/access/internal/accessdb"
@@ -49,6 +51,9 @@ func (v Viewer) IsSelf(personID uuid.UUID) bool { return v.PersonID != nil && *v
 type Claims struct {
 	UserID uuid.UUID
 	Email  string
+	// SignedInAt is when the session signed in with an emailed link. A first
+	// sign-in counts only when it comes after the latest invitation (S4).
+	SignedInAt time.Time
 }
 
 // TokenVerifier verifies a Supabase access token.
@@ -111,7 +116,8 @@ func (s *Service) viewerForClaims(ctx context.Context, claims Claims) (Viewer, e
 	if found {
 		// The admin may have invited her own person record. Her sign-in signs
 		// that invitation in too, so its access card reads signed in.
-		if _, err := q.ClaimRelative(ctx, accessdb.ClaimRelativeParams{AuthUserID: claims.UserID, Email: normalEmail(claims.Email)}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		err := q.ClaimAdminRelative(ctx, accessdb.ClaimAdminRelativeParams{AuthUserID: claims.UserID, Email: normalEmail(claims.Email)})
+		if err != nil {
 			return Viewer{}, shared.DBError("claim admin relative", err)
 		}
 	} else {
@@ -135,7 +141,7 @@ func (s *Service) viewerForClaims(ctx context.Context, claims Claims) (Viewer, e
 func relativeByUser(ctx context.Context, q *accessdb.Queries, claims Claims) (Viewer, bool, error) {
 	personID, err := q.RelativeByAuthUser(ctx, &claims.UserID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		personID, err = q.ClaimRelative(ctx, accessdb.ClaimRelativeParams{AuthUserID: claims.UserID, Email: normalEmail(claims.Email)})
+		personID, err = q.ClaimRelative(ctx, claimParams(claims))
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		// A request racing this one may have just claimed the row for the
@@ -149,6 +155,14 @@ func relativeByUser(ctx context.Context, q *accessdb.Queries, claims Claims) (Vi
 		return Viewer{}, false, shared.DBError("select relative", err)
 	}
 	return Viewer{Role: RoleRelative, AuthUserID: claims.UserID, PersonID: &personID}, true, nil
+}
+
+func claimParams(claims Claims) accessdb.ClaimRelativeParams {
+	return accessdb.ClaimRelativeParams{
+		AuthUserID: claims.UserID,
+		Email:      normalEmail(claims.Email),
+		SignedInAt: pgtype.Timestamptz{Time: claims.SignedInAt, Valid: true},
+	}
 }
 
 // LinkAdminPerson records the admin's own person record. A missing person

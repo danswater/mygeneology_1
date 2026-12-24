@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -195,14 +196,16 @@ func TestAdminMayInviteHerself(t *testing.T) {
 	h := newHarness(t)
 	me := h.person(map[string]any{"firstName": "Maria", "livingStatus": "living"})
 	h.do(http.MethodPut, "/me/person", h.admin, map[string]any{"personId": me})
-	if r := h.invite(me, adminEmail); r.status != 200 {
+	// She signed in two days before she invites herself; a refresh keeps that time.
+	old := signedInAt(h.admin, time.Now().Add(-48*time.Hour))
+	if r := h.do(http.MethodPut, "/people/"+me+"/invitation", old, map[string]any{"email": adminEmail}); r.status != 200 {
 		t.Fatalf("admin invites herself: %d %v, want 200", r.status, r.body)
 	}
-	if r := h.do(http.MethodGet, "/me", h.admin, nil); r.body["role"] != "admin" {
+	if r := h.do(http.MethodGet, "/me", old, nil); r.body["role"] != "admin" {
 		t.Fatalf("admin after inviting herself: %v, want role admin", r.body)
 	}
 	// Her sign-in signs her own invitation in, so its access card reads signed in.
-	if r := h.accessOf(me); r.body["status"] != "active" {
+	if r := h.do(http.MethodGet, "/people/"+me+"/access", old, nil); r.body["status"] != "active" {
 		t.Fatalf("access of the admin's own record after she signs in: %v, want active", r.body)
 	}
 }
@@ -360,7 +363,7 @@ func TestSignInLinksForRelatives(t *testing.T) {
 	h.invite(peter, "peter@example.test")
 	sender := &recordingSender{}
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	signIn := access.NewSignIn(sender, access.NewInvitations(h.viewers, h.record, h.inviter, logger), adminEmail, access.SignInLimits{}, logger)
+	signIn := access.NewSignIn(sender, access.NewInvitations(h.viewers, h.record, h.inviter, access.NewRemovals(h.viewers, h.sessions, logger), logger), adminEmail, access.SignInLimits{}, logger)
 
 	for _, email := range []string{"peter@example.test", "stranger@example.test"} {
 		signIn.Request(context.Background(), "req", email)

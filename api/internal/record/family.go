@@ -176,8 +176,8 @@ func (s *Service) loadFamily(ctx context.Context, id uuid.UUID) ([]Kin, error) {
 	if err != nil {
 		return nil, err
 	}
-	kin = append(kin, siblings...)
-	if err := s.fillKin(ctx, kin); err != nil {
+	kin, err = s.fillKin(ctx, append(kin, siblings...))
+	if err != nil {
 		return nil, err
 	}
 	SortFamily(kin)
@@ -214,10 +214,11 @@ func (s *Service) siblingKin(ctx context.Context, id uuid.UUID) ([]Kin, error) {
 	return kin, nil
 }
 
-// fillKin adds each relative's shown name, sex, birth date and photo id.
-func (s *Service) fillKin(ctx context.Context, kin []Kin) error {
+// fillKin adds each relative's shown name, sex, birth date and photo id, and
+// leaves out hidden kin, so no link that touches a hidden person shows (AD-19).
+func (s *Service) fillKin(ctx context.Context, kin []Kin) ([]Kin, error) {
 	if len(kin) == 0 {
-		return nil
+		return kin, nil
 	}
 	ids := make([]uuid.UUID, 0, len(kin))
 	for _, k := range kin {
@@ -225,19 +226,24 @@ func (s *Service) fillKin(ctx context.Context, kin []Kin) error {
 	}
 	rows, err := s.q.KinPeople(ctx, ids)
 	if err != nil {
-		return shared.DBError("select kin", err)
+		return nil, shared.DBError("select kin", err)
 	}
 	byID := make(map[uuid.UUID]recorddb.KinPeopleRow, len(rows))
 	for _, r := range rows {
 		byID[r.ID] = r
 	}
-	for i := range kin {
-		r := byID[kin[i].ID]
+	shown := kin[:0]
+	for _, k := range kin {
+		r, ok := byID[k.ID]
+		if !ok {
+			continue
+		}
 		birth := shared.DateColumns{Year: r.BirthYear, Month: r.BirthMonth, Day: r.BirthDay}
-		kin[i].FirstName, kin[i].LastName = r.FirstName, deref(r.LastName)
-		kin[i].DisplayName, kin[i].Sex, kin[i].Birth, kin[i].photoID = DisplayName(r.FirstName, deref(r.Nickname)), r.Sex, birth.Date(), r.PhotoID
+		k.FirstName, k.LastName = r.FirstName, deref(r.LastName)
+		k.DisplayName, k.Sex, k.Birth, k.photoID = DisplayName(r.FirstName, deref(r.Nickname)), r.Sex, birth.Date(), r.PhotoID
+		shown = append(shown, k)
 	}
-	return nil
+	return shown, nil
 }
 
 // DisplayName is the name the family uses: the nickname, else the first name.

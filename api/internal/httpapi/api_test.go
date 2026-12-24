@@ -12,9 +12,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/davidbyttow/govips/v2/vips"
 	"github.com/google/uuid"
@@ -39,19 +41,63 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// fakeVerifier accepts tokens of the form "<user id>|<email>".
+// fakeVerifier accepts tokens of the form "<user id>|<email>", signed in
+// just now, or "<user id>|<email>|<unix seconds>", signed in then.
+//
+// "Just now" is a second ahead: invited_at comes from the database's clock,
+// which can run a little ahead of this one, and a claim needs the sign-in to
+// follow the invitation (ClaimRelative). A real sign-in follows it by at
+// least the email's round trip.
 type fakeVerifier struct{}
 
 func (fakeVerifier) Verify(_ context.Context, token string) (access.Claims, error) {
-	id, email, ok := strings.Cut(token, "|")
-	if !ok {
+	parts := strings.Split(token, "|")
+	if len(parts) < 2 || len(parts) > 3 {
 		return access.Claims{}, errors.New("bad token")
 	}
-	userID, err := uuid.Parse(id)
+	userID, err := uuid.Parse(parts[0])
 	if err != nil {
 		return access.Claims{}, err
 	}
-	return access.Claims{UserID: userID, Email: email}, nil
+	signedInAt := time.Now().Add(time.Second)
+	if len(parts) == 3 {
+		unix, err := strconv.ParseInt(parts[2], 10, 64)
+		if err != nil {
+			return access.Claims{}, err
+		}
+		signedInAt = time.Unix(unix, 0)
+	}
+	return access.Claims{UserID: userID, Email: parts[1], SignedInAt: signedInAt}, nil
+}
+
+// signedInAt is a token for the same user as token, signed in at t.
+func signedInAt(token string, t time.Time) string {
+	parts := strings.Split(token, "|")
+	return parts[0] + "|" + parts[1] + "|" + strconv.FormatInt(t.Unix(), 10)
+}
+
+// fakeSessions records which Supabase users were signed out everywhere.
+type fakeSessions struct {
+	mu    sync.Mutex
+	ended []endedSession
+}
+
+type endedSession struct {
+	userID *uuid.UUID
+	email  string
+}
+
+func (f *fakeSessions) EndSessions(_ context.Context, userID *uuid.UUID, email string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ended = append(f.ended, endedSession{userID: userID, email: email})
+	return nil
+}
+
+func (f *fakeSessions) endedFor() []endedSession {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]endedSession(nil), f.ended...)
 }
 
 type fakeStore struct {
@@ -124,15 +170,16 @@ func (f *fakeInviter) sentTo() []string {
 }
 
 type harness struct {
-	t       *testing.T
-	pool    *pgxpool.Pool
-	server  *httptest.Server
-	store   *fakeStore
-	signIn  *fakeSignIn
-	inviter *fakeInviter
-	viewers *access.Service
-	record  *record.Service
-	admin   string
+	t        *testing.T
+	pool     *pgxpool.Pool
+	server   *httptest.Server
+	store    *fakeStore
+	signIn   *fakeSignIn
+	inviter  *fakeInviter
+	sessions *fakeSessions
+	viewers  *access.Service
+	record   *record.Service
+	admin    string
 }
 
 func newHarness(t *testing.T) *harness {
@@ -147,16 +194,18 @@ func newHarnessWithPool(t *testing.T, pool *pgxpool.Pool) *harness {
 	signIn := &fakeSignIn{}
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	inviter := &fakeInviter{}
+	sessions := &fakeSessions{}
 	viewers := access.NewService(pool, fakeVerifier{}, adminEmail)
-	rec := record.NewService(pool, record.NewPhotos(store))
-	invitations := access.NewInvitations(viewers, rec, inviter, logger)
+	removals := access.NewRemovals(viewers, sessions, logger)
+	rec := record.NewService(pool, record.NewPhotos(store), removals)
+	invitations := access.NewInvitations(viewers, rec, inviter, removals, logger)
 	handler, err := httpapi.NewServer(viewers, invitations, signIn, rec, logger).Handler()
 	if err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	return &harness{t: t, pool: pool, server: server, store: store, signIn: signIn, inviter: inviter, viewers: viewers, record: rec, admin: uuid.NewString() + "|" + adminEmail}
+	return &harness{t: t, pool: pool, server: server, store: store, signIn: signIn, inviter: inviter, sessions: sessions, viewers: viewers, record: rec, admin: uuid.NewString() + "|" + adminEmail}
 }
 
 type reply struct {

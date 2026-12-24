@@ -96,6 +96,12 @@ export function MenuButton({ isAdmin, signOut, tabStyle }: MenuButtonProps) {
                 Add a person
               </Link>
             ) : null}
+            {isAdmin ? (
+              <Link href="/hidden" onClick={handleClose} {...stylex.props(styles.item)}>
+                <Icon name="eye" />
+                Hidden people
+              </Link>
+            ) : null}
             <form action={signOut}>
               <button type="submit" {...stylex.props(styles.item)}>
                 <Icon name="out" />

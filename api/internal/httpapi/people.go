@@ -45,8 +45,7 @@ func (s *Server) PatchPeopleId(ctx context.Context, req apigen.PatchPeopleIdRequ
 	return apigen.PatchPeopleId200JSONResponse(toPerson(p)), nil
 }
 
-// GetPeople finds people by name for the admin's family picker. S4 widens it
-// to the Search tab.
+// GetPeople finds shown people by name, for search and the family picker.
 func (s *Server) GetPeople(ctx context.Context, req apigen.GetPeopleRequestObject) (apigen.GetPeopleResponseObject, error) {
 	v, err := s.viewer(ctx)
 	if err != nil {
@@ -61,4 +60,28 @@ func (s *Server) GetPeople(ctx context.Context, req apigen.GetPeopleRequestObjec
 		out = append(out, toSearchResult(r))
 	}
 	return out, nil
+}
+
+// PostPeopleIdHide hides a person and ends their access (E01-REQ-22, E01-REQ-23).
+func (s *Server) PostPeopleIdHide(ctx context.Context, req apigen.PostPeopleIdHideRequestObject) (apigen.PostPeopleIdHideResponseObject, error) { //nolint:revive // name comes from the API description.
+	v, err := s.viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.record.Hide(ctx, v, req.Id); err != nil {
+		return nil, err
+	}
+	return apigen.PostPeopleIdHide204Response{}, nil
+}
+
+// PostPeopleIdRestore restores a hidden person (E01-REQ-24).
+func (s *Server) PostPeopleIdRestore(ctx context.Context, req apigen.PostPeopleIdRestoreRequestObject) (apigen.PostPeopleIdRestoreResponseObject, error) { //nolint:revive // name comes from the API description.
+	v, err := s.viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.record.Restore(ctx, v, req.Id); err != nil {
+		return nil, err
+	}
+	return apigen.PostPeopleIdRestore204Response{}, nil
 }

@@ -131,7 +131,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Find people by name (E01-REQ-40 to E01-REQ-42). In S2 the admin only, for the family picker: a case-insensitive part of the first, middle, last or nickname; fewer than two letters finds nobody. Anyone else gets 404 not_found */
+        /** Find shown people by name (E01-REQ-40 to E01-REQ-42), for the admin and every invited or signed-in relative (S4): any part of the first, middle, last or nickname, ignoring letter case and accents, so "Pena" finds "Peña". Fewer than two letters after trimming spaces finds nobody; at most 20 people; hidden people never appear (AD-19). Anyone else gets 404 not_found */
         get: {
             parameters: {
                 query: {
@@ -339,7 +339,7 @@ export interface paths {
         get?: never;
         /**
          * Invite or re-invite a living person (admin; E01-REQ-04 to E01-REQ-06; AD-15)
-         * @description The same address resends the invitation and keeps the access state. A new address replaces the saved one and sets the state back to invited; the old address then gets no sign-in link and its session ends (S3). A person who counts as deceased gives invalid_field with details.field "id".
+         * @description The same address resends the invitation and keeps the access state. A new address replaces the saved one and sets the state back to invited; the old address then gets no sign-in link and its session ends (S3). Inviting a removed relative, with the same address or another, sets the state to invited; only a sign-in made after this invitation gives access again (S4). A person who counts as deceased gives invalid_field with details.field "id"; a hidden person gives not_found.
          */
         put: {
             parameters: {
@@ -390,7 +390,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Access state for one person (admin) */
+        /** Access state for one person, hidden people included (admin) */
         get: {
             parameters: {
                 query?: never;
@@ -416,7 +416,7 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        /** Remove a relative's access (admin; E01-REQ-08; AD-16) */
+        /** Remove a relative's access (admin; E01-REQ-08; AD-16). The relative's next request gets not_found and their sessions end everywhere; the profile stays. A person with no invitation, or already removed, changes nothing */
         delete: {
             parameters: {
                 query?: never;
@@ -435,6 +435,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                404: components["responses"]["Error"];
             };
         };
         options?: never;
@@ -453,7 +454,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Hide a person and end their access (admin; E01-REQ-22, E01-REQ-23; AD-19) */
+        /** Hide a person and end their access (admin; E01-REQ-22, E01-REQ-23; AD-19). The person, photo and family links are kept; the person is left out of every other read, and their profile answers not_found to every viewer, the admin included. Hiding a hidden person changes nothing */
         post: {
             parameters: {
                 query?: never;
@@ -472,6 +473,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                404: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -491,7 +493,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Restore a hidden person; access stays removed (admin; E01-REQ-24, E01-REQ-25) */
+        /** Restore a hidden person with their family links; access stays removed until a new invitation (admin; E01-REQ-24, E01-REQ-25). Restoring a shown person changes nothing */
         post: {
             parameters: {
                 query?: never;
@@ -510,6 +512,7 @@ export interface paths {
                     };
                     content?: never;
                 };
+                404: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -525,7 +528,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Hidden people (admin) */
+        /** Hidden people, most recently hidden first (admin; E01-REQ-22, E01-REQ-24) */
         get: {
             parameters: {
                 query?: never;
@@ -544,6 +547,7 @@ export interface paths {
                         "application/json": components["schemas"]["HiddenPerson"][];
                     };
                 };
+                404: components["responses"]["Error"];
             };
         };
         put?: never;
@@ -1000,11 +1004,11 @@ export interface components {
         };
         HiddenPerson: {
             /** Format: uuid */
-            id?: string;
-            name?: string;
+            id: string;
+            name: string;
             birthYear?: number;
             /** Format: date-time */
-            hiddenAt?: string;
+            hiddenAt: string;
         };
         Access: {
             /** @enum {string} */
@@ -1038,7 +1042,7 @@ export interface components {
         };
     };
     responses: {
-        /** @description Error codes: not_found, possible_duplicate, young_parent, own_ancestor, death_before_birth, photo_refused, email_in_use, email_not_sent, database_unavailable, invalid_field. invalid_field (422) means a missing or invalid field; details.field names it (S1). young_parent (409) names the parent and their age at the child's birth in details { parentId, age } (S2). own_ancestor (422) has no details (S2). email_in_use (409) names the relative holding the address in details.personId (S3). email_not_sent (502) means the invitation is saved but its email failed (S3). */
+        /** @description Error codes: not_found, possible_duplicate, young_parent, own_ancestor, death_before_birth, photo_refused, email_in_use, email_not_sent, database_unavailable, invalid_field. invalid_field (422) means a missing or invalid field; details.field names it (S1). young_parent (409) names the parent and their age at the child's birth in details { parentId, age } (S2). own_ancestor (422) has no details (S2). email_in_use (409) names the relative holding the address in details.personId (S3). email_not_sent (502) means the invitation is saved but its email failed (S3). possible_duplicate (409) lists details.matches, each { id, name, birthYear, sex } plus hidden: true for a hidden person, so the admin can restore instead of adding again (S4). */
         Error: {
             headers: {
                 [name: string]: unknown;

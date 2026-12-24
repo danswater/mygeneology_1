@@ -27,7 +27,7 @@ export function InvitePage({ person, access }: InvitePageProps) {
         </p>
         <InviteForm personId={person.id} firstName={person.firstName} savedEmail={access.email} />
       </Card>
-      <AccessCard firstName={person.firstName} access={access} />
+      <AccessCard person={person} access={access} />
     </>
   );
 }

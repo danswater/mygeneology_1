@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
-import { NotAvailablePage } from '@/components/NotAvailablePage';
 import { OfflinePage } from '@/components/OfflinePage';
 import { pageData } from '@/lib/api/server';
+import { NotAvailable } from '@/modules/access';
 import { landingPath, loadViewer } from '@/modules/access/services';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +13,7 @@ export default async function Home() {
     return <OfflinePage />;
   }
   if (!result.data) {
-    return <NotAvailablePage />;
+    return <NotAvailable />;
   }
   redirect(landingPath(result.data));
 }

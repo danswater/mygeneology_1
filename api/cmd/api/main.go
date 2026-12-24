@@ -79,8 +79,9 @@ func run(logger *slog.Logger) error {
 	viewers := access.NewService(pool, verifier, cfg.adminEmail)
 	auth := access.NewSupabaseAuth(cfg.supabaseURL, cfg.secretKey, httpClient)
 	store := record.NewSupabaseStorage(cfg.supabaseURL, cfg.supabasePublicURL, cfg.secretKey, "person-photos", httpClient)
-	rec := record.NewService(pool, record.NewPhotos(store))
-	invitations := access.NewInvitations(viewers, rec, auth, logger)
+	removals := access.NewRemovals(viewers, access.NewAuthSessions(pool), logger)
+	rec := record.NewService(pool, record.NewPhotos(store), removals)
+	invitations := access.NewInvitations(viewers, rec, auth, removals, logger)
 	signIn := access.NewSignIn(auth, invitations, cfg.adminEmail, access.SignInLimits{MinReply: signInMinReply, NoThrottle: cfg.noSignInThrottle}, logger)
 
 	handler, err := httpapi.NewServer(viewers, invitations, signIn, rec, logger).Handler()

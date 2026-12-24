@@ -37,31 +37,36 @@ type Inviter interface {
 // People tells access whether a person exists and counts as living after the
 // 110-year rule. record implements it; access cannot import record.
 type People interface {
-	// Living returns shared.ErrNotFound for a missing person.
+	// Living returns shared.ErrNotFound for a missing or hidden person.
 	Living(ctx context.Context, viewer Viewer, personID uuid.UUID) (bool, error)
+	// Known returns shared.ErrNotFound for a missing person; a hidden one is known.
+	Known(ctx context.Context, viewer Viewer, personID uuid.UUID) error
 }
 
-// Invitations lets the admin invite a person and read their access.
+// Invitations lets the admin invite a person, read their access and remove it.
 type Invitations struct {
-	service *Service
-	people  People
-	inviter Inviter
-	logger  *slog.Logger
+	service  *Service
+	people   People
+	inviter  Inviter
+	removals *Removals
+	logger   *slog.Logger
 	// timeout bounds the send, which runs inside the request.
 	timeout time.Duration
 }
 
 // NewInvitations builds the invitation service.
-func NewInvitations(service *Service, people People, inviter Inviter, logger *slog.Logger) *Invitations {
-	return &Invitations{service: service, people: people, inviter: inviter, logger: logger, timeout: 30 * time.Second}
+func NewInvitations(service *Service, people People, inviter Inviter, removals *Removals, logger *slog.Logger) *Invitations {
+	return &Invitations{service: service, people: people, inviter: inviter, removals: removals, logger: logger, timeout: 30 * time.Second}
 }
 
 // Invite saves personID's email address as an invitation and emails it
 // (E01-REQ-04). Only a person who counts as living may be invited (E01-OQ-5);
 // anyone else gives invalid_field naming id. Another relative's address gives email_in_use naming that person
 // (E01-REQ-05). The same address resends; a new address replaces the old one,
-// which then signs in no more. A failed send keeps the invitation and gives
-// email_not_sent, so the admin can try again (E01-REQ-06).
+// which then signs in no more. Inviting a removed relative, with either
+// address, invites them again: only a sign-in made after this invitation gives
+// access (S4). A hidden person is not_found. A failed send keeps the
+// invitation and gives email_not_sent, so the admin can try again (E01-REQ-06).
 func (i *Invitations) Invite(ctx context.Context, viewer Viewer, personID uuid.UUID, email string) (Access, error) {
 	if !viewer.IsAdmin() {
 		return Access{}, shared.ErrNotFound
@@ -77,7 +82,7 @@ func (i *Invitations) Invite(ctx context.Context, viewer Viewer, personID uuid.U
 	if !living {
 		return Access{}, shared.InvalidField("id", "Only a living person can be invited.")
 	}
-	if err := i.save(ctx, personID, email); err != nil {
+	if err := i.save(ctx, viewer, personID, email); err != nil {
 		return Access{}, err
 	}
 	if err := i.send(ctx, personID, email); err != nil {
@@ -86,12 +91,13 @@ func (i *Invitations) Invite(ctx context.Context, viewer Viewer, personID uuid.U
 	return i.Access(ctx, viewer, personID)
 }
 
-// Access returns personID's access state (admin only). A missing person is not_found.
+// Access returns personID's access state (admin only), hidden people
+// included, so a hidden relative reads removed. A missing person is not_found.
 func (i *Invitations) Access(ctx context.Context, viewer Viewer, personID uuid.UUID) (Access, error) {
 	if !viewer.IsAdmin() {
 		return Access{}, shared.ErrNotFound
 	}
-	if _, err := i.people.Living(ctx, viewer, personID); err != nil {
+	if err := i.people.Known(ctx, viewer, personID); err != nil {
 		return Access{}, err
 	}
 	row, err := i.service.q.RelativeByPerson(ctx, personID)
@@ -109,6 +115,33 @@ func (i *Invitations) Access(ctx context.Context, viewer Viewer, personID uuid.U
 	return out, nil
 }
 
+// Remove ends personID's access (admin only; E01-REQ-08): their next request
+// is refused and their sessions end everywhere (AD-16); the profile and the
+// relative row stay, so a new invitation gives access again. A person with no
+// invitation changes nothing; a missing person is not_found.
+func (i *Invitations) Remove(ctx context.Context, viewer Viewer, personID uuid.UUID) error {
+	if !viewer.IsAdmin() {
+		return shared.ErrNotFound
+	}
+	if err := i.people.Known(ctx, viewer, personID); err != nil {
+		return err
+	}
+	tx, err := i.service.pool.Begin(ctx)
+	if err != nil {
+		return shared.DBError("begin removal", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	ended, err := i.removals.EndAccessTx(ctx, tx, personID)
+	if err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return shared.DBError("commit removal", err)
+	}
+	i.removals.EndSessions(ctx, ended)
+	return nil
+}
+
 // CanSignIn reports whether email belongs to an invited or signed-in relative (AD-15).
 func (i *Invitations) CanSignIn(ctx context.Context, email string) (bool, error) {
 	ok, err := i.service.q.CanSignIn(ctx, normalEmail(email))
@@ -118,7 +151,7 @@ func (i *Invitations) CanSignIn(ctx context.Context, email string) (bool, error)
 	return ok, nil
 }
 
-func (i *Invitations) save(ctx context.Context, personID uuid.UUID, email string) error {
+func (i *Invitations) save(ctx context.Context, viewer Viewer, personID uuid.UUID, email string) error {
 	tx, err := i.service.pool.Begin(ctx)
 	if err != nil {
 		return shared.DBError("begin invitation", err)
@@ -127,6 +160,13 @@ func (i *Invitations) save(ctx context.Context, personID uuid.UUID, email string
 	q := i.service.q.WithTx(tx)
 	if err := q.LockInvitation(ctx, personID); err != nil {
 		return shared.DBError("lock invitation", err)
+	}
+	// A hide takes the same lock until it commits, so this sees a hide that
+	// raced the check in Invite: a hidden person is never invited (AD-16).
+	if living, err := i.people.Living(ctx, viewer, personID); err != nil {
+		return err
+	} else if !living {
+		return shared.InvalidField("id", "Only a living person can be invited.")
 	}
 
 	holder, err := q.EmailHolder(ctx, email)
@@ -142,9 +182,11 @@ func (i *Invitations) save(ctx context.Context, personID uuid.UUID, email string
 		err = q.InsertRelative(ctx, accessdb.InsertRelativeParams{PersonID: personID, Email: email})
 	case err != nil:
 		return shared.DBError("select relative", err)
-	case current.Email == email:
+	case current.Email == email && current.Status != AccessRemoved:
 		err = q.TouchInvitation(ctx, personID)
 	default:
+		// A new address, or a removed relative invited again: the old sign-in
+		// is unlinked and the relative is invited afresh.
 		err = q.ReplaceRelativeEmail(ctx, accessdb.ReplaceRelativeEmailParams{PersonID: personID, Email: email})
 	}
 	if shared.SQLState(err) == "23505" { // unique_violation: another invitation took the address first

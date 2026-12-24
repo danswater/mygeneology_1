@@ -159,9 +159,10 @@ func (q *Queries) ParentLinkID(ctx context.Context, arg ParentLinkIDParams) (uui
 }
 
 const personExists = `-- name: PersonExists :one
-select exists (select 1 from person where id = $1)
+select exists (select 1 from person where id = $1 and hidden_at is null)
 `
 
+// A hidden person can't be linked (AD-19).
 func (q *Queries) PersonExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, personExists, id)
 	var exists bool

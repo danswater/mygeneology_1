@@ -19,23 +19,3 @@ func (s *Server) GetActivity(context.Context, apigen.GetActivityRequestObject) (
 func (s *Server) PostEventsAppeared(context.Context, apigen.PostEventsAppearedRequestObject) (apigen.PostEventsAppearedResponseObject, error) {
 	return nil, shared.ErrNotFound
 }
-
-// GetHiddenPeople is built in story S4.
-func (s *Server) GetHiddenPeople(context.Context, apigen.GetHiddenPeopleRequestObject) (apigen.GetHiddenPeopleResponseObject, error) {
-	return nil, shared.ErrNotFound
-}
-
-// DeletePeopleIdAccess is built in story S4.
-func (s *Server) DeletePeopleIdAccess(context.Context, apigen.DeletePeopleIdAccessRequestObject) (apigen.DeletePeopleIdAccessResponseObject, error) { //nolint:revive // generated name.
-	return nil, shared.ErrNotFound
-}
-
-// PostPeopleIdHide is built in story S4.
-func (s *Server) PostPeopleIdHide(context.Context, apigen.PostPeopleIdHideRequestObject) (apigen.PostPeopleIdHideResponseObject, error) { //nolint:revive // generated name.
-	return nil, shared.ErrNotFound
-}
-
-// PostPeopleIdRestore is built in story S4.
-func (s *Server) PostPeopleIdRestore(context.Context, apigen.PostPeopleIdRestoreRequestObject) (apigen.PostPeopleIdRestoreResponseObject, error) { //nolint:revive // generated name.
-	return nil, shared.ErrNotFound
-}

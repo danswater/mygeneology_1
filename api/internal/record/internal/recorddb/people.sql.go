@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const getPerson = `-- name: GetPerson :one
@@ -16,7 +17,7 @@ select id, first_name, middle_name, last_name, nickname, sex,
     birth_year, birth_month, birth_day, birth_about,
     death_year, death_month, death_day, death_about,
     living_status, address_line, city, country, photo_id
-from person where id = $1
+from person where id = $1 and hidden_at is null
 `
 
 type GetPersonRow struct {
@@ -66,6 +67,64 @@ func (q *Queries) GetPerson(ctx context.Context, id uuid.UUID) (GetPersonRow, er
 		&i.PhotoID,
 	)
 	return i, err
+}
+
+const hiddenPeople = `-- name: HiddenPeople :many
+select id, first_name, middle_name, last_name, birth_year, hidden_at::timestamptz as hidden_at
+from person where hidden_at is not null
+order by hidden_at desc, id
+`
+
+type HiddenPeopleRow struct {
+	ID         uuid.UUID
+	FirstName  string
+	MiddleName *string
+	LastName   *string
+	BirthYear  *int32
+	HiddenAt   pgtype.Timestamptz
+}
+
+func (q *Queries) HiddenPeople(ctx context.Context) ([]HiddenPeopleRow, error) {
+	rows, err := q.db.Query(ctx, hiddenPeople)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []HiddenPeopleRow
+	for rows.Next() {
+		var i HiddenPeopleRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FirstName,
+			&i.MiddleName,
+			&i.LastName,
+			&i.BirthYear,
+			&i.HiddenAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const hidePerson = `-- name: HidePerson :execrows
+
+update person set hidden_at = coalesce(hidden_at, now()) where id = $1
+`
+
+// Hiding and restoring (AD-19). Each changes only hidden_at, so a person comes
+// back with every field, their photo and their links. Repeating either one
+// changes nothing; no row means no such person.
+func (q *Queries) HidePerson(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, hidePerson, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const insertPerson = `-- name: InsertPerson :one
@@ -124,12 +183,36 @@ func (q *Queries) InsertPerson(ctx context.Context, arg InsertPersonParams) (uui
 	return id, err
 }
 
+const personKnown = `-- name: PersonKnown :one
+select exists (select 1 from person where id = $1)
+`
+
+// Any person, hidden or shown, for the admin's access card.
+func (q *Queries) PersonKnown(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, personKnown, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const restorePerson = `-- name: RestorePerson :execrows
+update person set hidden_at = null where id = $1
+`
+
+func (q *Queries) RestorePerson(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, restorePerson, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updatePerson = `-- name: UpdatePerson :execrows
 update person set first_name = $2, middle_name = $3, last_name = $4, nickname = $5, sex = $6,
     birth_year = $7, birth_month = $8, birth_day = $9, birth_about = $10,
     death_year = $11, death_month = $12, death_day = $13, death_about = $14,
     living_status = $15, address_line = $16, city = $17, country = $18, updated_at = now()
-where id = $1
+where id = $1 and hidden_at is null
 `
 
 type UpdatePersonParams struct {

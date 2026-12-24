@@ -4,8 +4,9 @@
 -- name: LockLinks :exec
 select pg_advisory_xact_lock(sqlc.arg(key)::bigint);
 
+-- A hidden person can't be linked (AD-19).
 -- name: PersonExists :one
-select exists (select 1 from person where id = $1);
+select exists (select 1 from person where id = $1 and hidden_at is null);
 
 -- name: BirthDates :many
 select id, birth_year, birth_month, birth_day from person where id = any(sqlc.arg(ids)::uuid[]);
