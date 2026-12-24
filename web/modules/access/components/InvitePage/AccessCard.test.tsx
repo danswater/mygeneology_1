@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccessCard } from '@/modules/access/components/InvitePage/AccessCard';
 
 const removeAccess = vi.fn();
@@ -49,6 +49,22 @@ describe('AccessCard', () => {
     render(<AccessCard person={PETER} access={{ status: 'removed', email: 'peter@example.com' }} />);
     expect(screen.getByText("Peter can't sign in. Invite again to give access.")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Remove access' })).toBeNull();
+  });
+
+  describe('Last opened', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('says when the relative last opened MyGeneology', () => {
+      vi.useFakeTimers({ now: new Date(2026, 11, 24, 10, 0), toFake: ['Date'] });
+      const threeDaysAgo = new Date(2026, 11, 21, 19, 30).toISOString();
+      render(<AccessCard person={PETER} access={{ status: 'active', email: 'peter@example.com', lastOpenedAt: threeDaysAgo }} />);
+      expect(screen.getByText(/has signed in/).textContent).toBe('Peter has signed in and can open MyGeneology. Last opened MyGeneology 3 days ago.');
+    });
+
+    it('says nothing of opening before the relative opens anything', () => {
+      render(<AccessCard person={PETER} access={{ status: 'active', email: 'peter@example.com' }} />);
+      expect(screen.queryByText(/Last opened/)).toBeNull();
+    });
   });
 
   it('offers no Remove access to someone never invited', () => {

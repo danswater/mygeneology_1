@@ -26,6 +26,16 @@ type Access struct {
 	Status    string
 	Email     string
 	InvitedAt *time.Time
+	// LastOpenedAt is the relative's latest profile open, if any (S5).
+	LastOpenedAt *time.Time
+}
+
+// Opens tells access when a relative last opened MyGeneology, for the access
+// card. analytics implements it; access cannot import analytics.
+type Opens interface {
+	// LastOpened returns the latest open event caused by the relative with
+	// relativeID, or nil when there is none.
+	LastOpened(ctx context.Context, relativeID uuid.UUID) (*time.Time, error)
 }
 
 // Inviter emails invitations through Supabase Auth (AD-15).
@@ -49,14 +59,15 @@ type Invitations struct {
 	people   People
 	inviter  Inviter
 	removals *Removals
+	opens    Opens
 	logger   *slog.Logger
 	// timeout bounds the send, which runs inside the request.
 	timeout time.Duration
 }
 
 // NewInvitations builds the invitation service.
-func NewInvitations(service *Service, people People, inviter Inviter, removals *Removals, logger *slog.Logger) *Invitations {
-	return &Invitations{service: service, people: people, inviter: inviter, removals: removals, logger: logger, timeout: 30 * time.Second}
+func NewInvitations(service *Service, people People, inviter Inviter, removals *Removals, opens Opens, logger *slog.Logger) *Invitations {
+	return &Invitations{service: service, people: people, inviter: inviter, removals: removals, opens: opens, logger: logger, timeout: 30 * time.Second}
 }
 
 // Invite saves personID's email address as an invitation and emails it
@@ -107,7 +118,8 @@ func (i *Invitations) Invite(ctx context.Context, viewer Viewer, personID uuid.U
 }
 
 // Access returns personID's access state (admin only), hidden people
-// included, so a hidden relative reads removed. A missing person is not_found.
+// included, so a hidden relative reads removed, with when the relative last
+// opened MyGeneology. A missing person is not_found.
 func (i *Invitations) Access(ctx context.Context, viewer Viewer, personID uuid.UUID) (Access, error) {
 	if !viewer.IsAdmin() {
 		return Access{}, shared.ErrNotFound
@@ -126,6 +138,9 @@ func (i *Invitations) Access(ctx context.Context, viewer Viewer, personID uuid.U
 	if row.InvitedAt.Valid {
 		at := row.InvitedAt.Time.UTC()
 		out.InvitedAt = &at
+	}
+	if out.LastOpenedAt, err = i.opens.LastOpened(ctx, row.ID); err != nil {
+		return Access{}, err
 	}
 	return out, nil
 }

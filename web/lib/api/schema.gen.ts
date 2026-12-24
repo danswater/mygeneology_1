@@ -822,7 +822,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Report profile load time (E01-REQ-37; AD-20) */
+        /** Report profile load time (signed in; E01-REQ-37; AD-20): from navigation start, or from the tap for a move inside the app, until the profile header shows with data. Recorded as a profile_appeared event with ids only (AD-9). 422 invalid_field for a missing field, a negative duration or an unknown device; 404 not_found for a caller with no access. Either way nothing is recorded */
         post: {
             parameters: {
                 query?: never;
@@ -851,6 +851,8 @@ export interface paths {
                     };
                     content?: never;
                 };
+                404: components["responses"]["Error"];
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -866,7 +868,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** This month's measures (admin; E01-REQ-33 to E01-REQ-38; AD-22) */
+        /** This month's measures, counted at read time (admin; E01-REQ-33 to E01-REQ-38; AD-22). A month runs on Philippine time (Asia/Manila). A relative gets 404 not_found */
         get: {
             parameters: {
                 query?: never;
@@ -1016,7 +1018,10 @@ export interface components {
             email?: string;
             /** Format: date-time */
             invitedAt?: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description The relative's latest profile open; absent with none (S5)
+             */
             lastOpenedAt?: string;
         };
         Link: {
@@ -1035,15 +1040,21 @@ export interface components {
             ownRecordHidden?: boolean;
         };
         Activity: {
-            /** @example 2026-12 */
+            /**
+             * @description The current month in Philippine time
+             * @example 2026-12
+             */
             month: string;
-            /** @description OKR-1 */
+            /** @description OKR-1: shown people, admin entries included */
             peopleCount: number;
+            /** @description Invited or signed-in relatives whose person is shown, the admin left out (AD-22) */
             relativesWithAccess: number;
-            /** @description OKR-4 numerator */
+            /** @description OKR-4 numerator: relatives with an open event this month, removed and hidden ones included */
             relativesCameBack: number;
-            /** @description OKR-5 */
-            phoneAppearP75Ms: number;
+            /** @description OKR-5: nearest-rank 75th percentile of this month's relatives' phone load times; absent with none */
+            phoneAppearP75Ms?: number;
+            /** @description Whether any relative has ever caused an event */
+            anyActivity: boolean;
         };
     };
     responses: {

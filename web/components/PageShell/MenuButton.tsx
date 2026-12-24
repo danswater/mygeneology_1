@@ -102,6 +102,12 @@ export function MenuButton({ isAdmin, signOut, tabStyle }: MenuButtonProps) {
                 Hidden people
               </Link>
             ) : null}
+            {isAdmin ? (
+              <Link href="/activity" onClick={handleClose} {...stylex.props(styles.item)}>
+                <Icon name="chart" />
+                Activity
+              </Link>
+            ) : null}
             {/* Signing out drops what this tab kept, such as the last search. */}
             <form action={signOut} onSubmit={() => window.sessionStorage.clear()}>
               <button type="submit" {...stylex.props(styles.item)}>

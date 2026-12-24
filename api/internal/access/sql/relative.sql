@@ -5,7 +5,7 @@
 -- comes back, even once the relative signs in again (S4). Supabase gives the
 -- sign-in time in whole seconds.
 -- name: RelativeByAuthUser :one
-select person_id from relative
+select id, person_id from relative
 where auth_user_id = sqlc.arg(auth_user_id)::uuid and status in ('invited', 'active')
   and date_trunc('second', access_from) <= sqlc.arg(signed_in_at)::timestamptz;
 
@@ -18,7 +18,7 @@ update relative set auth_user_id = sqlc.arg(auth_user_id)::uuid, status = 'activ
 where relative.email = sqlc.arg(email) and relative.auth_user_id is null and relative.status = 'invited'
   and date_trunc('second', relative.access_from) <= sqlc.arg(signed_in_at)::timestamptz
   and not exists (select 1 from relative held where held.auth_user_id = sqlc.arg(auth_user_id)::uuid)
-returning person_id;
+returning id, person_id;
 
 -- The admin's own invitation, signed in by her sign-in whenever it began:
 -- the sign-in rule above keeps a removed relative's old session out, and the
@@ -37,7 +37,20 @@ select exists (select 1 from relative where email = $1 and status in ('invited',
 select pg_advisory_xact_lock(hashtextextended('relative:' || sqlc.arg(person_id)::uuid::text, 0));
 
 -- name: RelativeByPerson :one
-select email, status, invited_at from relative where person_id = $1;
+select id, email, status, invited_at from relative where person_id = $1;
+
+-- Relatives with access for the Activity page (AD-22): invited or signed in,
+-- leaving out the admin's own invitation, by her person record or her user.
+-- Hiding a person removes their access in the same transaction (E01-REQ-23)
+-- and a hidden person cannot be invited, so every row counted here has a
+-- shown person.
+-- name: CountRelativesWithAccess :one
+select count(*)::integer from relative
+where status in ('invited', 'active')
+  and not exists (
+    select 1 from app_admin
+    where app_admin.person_id = relative.person_id or app_admin.auth_user_id = relative.auth_user_id
+  );
 
 -- A removed relative holds no address (00005).
 -- name: EmailHolder :one

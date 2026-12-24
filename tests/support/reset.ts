@@ -1,13 +1,13 @@
 import { Client } from 'pg';
 import { stack } from './stack';
 
-/** Empties the record, the sign-in users and the mailbox before a test file runs. */
+/** Empties the record, its activity events, the sign-in users and the mailbox before a test file runs. */
 export async function resetStack(): Promise<void> {
   const s = stack();
   const db = new Client({ connectionString: s.DB_URL });
   await db.connect();
   try {
-    await db.query('truncate app_admin, person cascade');
+    await db.query('truncate app_admin, person, activity_event cascade');
   } finally {
     await db.end();
   }

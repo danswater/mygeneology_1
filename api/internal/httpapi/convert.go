@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"github.com/danswater/mygeneology_1/api/internal/access"
+	"github.com/danswater/mygeneology_1/api/internal/analytics"
 	"github.com/danswater/mygeneology_1/api/internal/apigen"
 	"github.com/danswater/mygeneology_1/api/internal/record"
 	"github.com/danswater/mygeneology_1/api/internal/shared"
@@ -103,7 +104,7 @@ func toFamily(family []record.Kin) []apigen.Kin {
 }
 
 func toAccess(a access.Access) apigen.Access {
-	out := apigen.Access{Status: apigen.AccessStatus(a.Status), InvitedAt: a.InvitedAt}
+	out := apigen.Access{Status: apigen.AccessStatus(a.Status), InvitedAt: a.InvitedAt, LastOpenedAt: a.LastOpenedAt}
 	if a.Email != "" {
 		email := a.Email
 		out.Email = &email
@@ -156,4 +157,15 @@ func ptr(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+func toActivity(a analytics.Activity) apigen.Activity {
+	return apigen.Activity{
+		Month:               a.Month,
+		PeopleCount:         a.PeopleCount,
+		RelativesWithAccess: a.RelativesWithAccess,
+		RelativesCameBack:   a.RelativesCameBack,
+		PhoneAppearP75Ms:    a.PhoneAppearP75Ms,
+		AnyActivity:         a.AnyActivity,
+	}
 }

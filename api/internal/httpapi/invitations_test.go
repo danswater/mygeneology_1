@@ -363,7 +363,7 @@ func TestSignInLinksForRelatives(t *testing.T) {
 	h.invite(peter, "peter@example.test")
 	sender := &recordingSender{}
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	signIn := access.NewSignIn(sender, access.NewInvitations(h.viewers, h.record, h.inviter, access.NewRemovals(h.viewers, h.sessions, logger), logger), adminEmail, access.SignInLimits{}, logger)
+	signIn := access.NewSignIn(sender, access.NewInvitations(h.viewers, h.record, h.inviter, access.NewRemovals(h.viewers, h.sessions, logger), h.events, logger), adminEmail, access.SignInLimits{}, logger)
 
 	for _, email := range []string{"peter@example.test", "stranger@example.test"} {
 		signIn.Request(context.Background(), "req", email)
