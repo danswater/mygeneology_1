@@ -19,6 +19,9 @@ where pl.child_id in (
     select c.child_id from parent_link c
     where c.parent_id in (select p.parent_id from parent_link p where p.child_id = sqlc.arg(id)::uuid));
 
+-- Hidden kin are left out here, so every link that touches a hidden person
+-- drops off the Family card (AD-19). Sibling kinds are still worked out over a
+-- hidden parent's links, so his children stay each other's siblings.
 -- name: KinPeople :many
 select id, first_name, last_name, nickname, sex, birth_year, birth_month, birth_day, photo_id
-from person where id = any(sqlc.arg(ids)::uuid[]);
+from person where id = any(sqlc.arg(ids)::uuid[]) and hidden_at is null;

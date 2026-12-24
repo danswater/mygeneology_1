@@ -2,11 +2,13 @@
 
 import { redirect } from 'next/navigation';
 import { api, ApiError, isOffline, unwrap } from '@/lib/api/server';
+import type { components } from '@/lib/api';
 import { logger } from '@/lib/logger';
 import { readPersonForm, toPersonInput } from './personForm';
 import { isPhotoReason } from './photoCheck';
 
-export type DuplicateMatch = { id: string; name: string; birthYear: number; sex: 'male' | 'female' | 'unknown' };
+/** A possible duplicate from the API; hidden marks a hidden person the admin can restore instead (S4). */
+export type DuplicateMatch = { id: string; name: string; birthYear: number; sex: components['schemas']['Sex']; hidden?: boolean };
 
 export type SaveResult =
   | { kind: 'refused'; code: string; message: string; fields: string[] }

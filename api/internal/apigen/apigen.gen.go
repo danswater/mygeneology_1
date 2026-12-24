@@ -282,10 +282,10 @@ type Error struct {
 
 // HiddenPerson defines model for HiddenPerson.
 type HiddenPerson struct {
-	BirthYear *int                `json:"birthYear,omitempty"`
-	HiddenAt  *time.Time          `json:"hiddenAt,omitempty"`
-	Id        *openapi_types.UUID `json:"id,omitempty"`
-	Name      *string             `json:"name,omitempty"`
+	BirthYear *int               `json:"birthYear,omitempty"`
+	HiddenAt  time.Time          `json:"hiddenAt"`
+	Id        openapi_types.UUID `json:"id"`
+	Name      string             `json:"name"`
 }
 
 // Kin One close relative (AD-4). Parents and children carry the parent link's kind, spouses current or former, siblings full, half or step (derived from shared parents). The web builds the label from sex, relation and kind; the API never sends labels.
@@ -415,6 +415,10 @@ type SpouseStatus string
 
 // Viewer defines model for Viewer.
 type Viewer struct {
+	// OwnRecordHidden True while the admin's own person record is hidden, so she restores it rather than adding herself again (S4).
+	OwnRecordHidden *bool `json:"ownRecordHidden,omitempty"`
+
+	// PersonId The viewer's own person record; left out while it is hidden (S4).
 	PersonId *openapi_types.UUID `json:"personId,omitempty"`
 	Role     ViewerRole          `json:"role"`
 }
@@ -530,7 +534,7 @@ type ServerInterface interface {
 	// PostEventsAppeared Report profile load time (E01-REQ-37; AD-20)
 	// (POST /events/appeared)
 	PostEventsAppeared(w http.ResponseWriter, r *http.Request)
-	// GetHiddenPeople Hidden people (admin)
+	// GetHiddenPeople Hidden people, most recently hidden first (admin; E01-REQ-22, E01-REQ-24)
 	// (GET /hidden-people)
 	GetHiddenPeople(w http.ResponseWriter, r *http.Request)
 	// GetMe The current viewer (E01-REQ-02, E01-REQ-07; AD-16)
@@ -548,7 +552,7 @@ type ServerInterface interface {
 	// PatchParentLinksId Change the parent kind (admin). An unknown link gives 404 not_found
 	// (PATCH /parent-links/{id})
 	PatchParentLinksId(w http.ResponseWriter, r *http.Request, id Id)
-	// GetPeople Find people by name (E01-REQ-40 to E01-REQ-42). In S2 the admin only, for the family picker: a case-insensitive part of the first, middle, last or nickname; fewer than two letters finds nobody. Anyone else gets 404 not_found
+	// GetPeople Find shown people by name (E01-REQ-40 to E01-REQ-42), for the admin and every invited or signed-in relative (S4): any part of the first, middle, last or nickname, ignoring letter case and accents, so "Pena" finds "Peña". Fewer than two letters after trimming spaces finds nobody; at most 20 people; hidden people never appear (AD-19). Anyone else gets 404 not_found
 	// (GET /people)
 	GetPeople(w http.ResponseWriter, r *http.Request, params GetPeopleParams)
 	// PostPeople Add a person (admin; E01-REQ-09 to E01-REQ-13; AD-17). A missing or invalid field gives 422 invalid_field
@@ -560,13 +564,13 @@ type ServerInterface interface {
 	// PatchPeopleId Change a person (admin; E01-REQ-15). A missing or invalid field gives 422 invalid_field
 	// (PATCH /people/{id})
 	PatchPeopleId(w http.ResponseWriter, r *http.Request, id Id)
-	// DeletePeopleIdAccess Remove a relative's access (admin; E01-REQ-08; AD-16)
+	// DeletePeopleIdAccess Remove a relative's access (admin; E01-REQ-08; AD-16). The relative's next request gets not_found and their sessions end everywhere; the profile stays. A person with no invitation, or already removed, changes nothing
 	// (DELETE /people/{id}/access)
 	DeletePeopleIdAccess(w http.ResponseWriter, r *http.Request, id Id)
-	// GetPeopleIdAccess Access state for one person (admin)
+	// GetPeopleIdAccess Access state for one person, hidden people included (admin)
 	// (GET /people/{id}/access)
 	GetPeopleIdAccess(w http.ResponseWriter, r *http.Request, id Id)
-	// PostPeopleIdHide Hide a person and end their access (admin; E01-REQ-22, E01-REQ-23; AD-19)
+	// PostPeopleIdHide Hide a person and end their access (admin; E01-REQ-22, E01-REQ-23; AD-19). The person, photo and family links are kept; the person is left out of every other read, and their profile answers not_found to every viewer, the admin included. Hiding a hidden person changes nothing
 	// (POST /people/{id}/hide)
 	PostPeopleIdHide(w http.ResponseWriter, r *http.Request, id Id)
 	// PutPeopleIdInvitation Invite or re-invite a living person (admin; E01-REQ-04 to E01-REQ-06; AD-15)
@@ -578,7 +582,7 @@ type ServerInterface interface {
 	// PutPeopleIdPhoto Upload a photo, max 20 MB, JPEG, PNG or HEIC (admin; E01-REQ-14; AD-18)
 	// (PUT /people/{id}/photo)
 	PutPeopleIdPhoto(w http.ResponseWriter, r *http.Request, id Id)
-	// PostPeopleIdRestore Restore a hidden person; access stays removed (admin; E01-REQ-24, E01-REQ-25)
+	// PostPeopleIdRestore Restore a hidden person with their family links; access stays removed until a new invitation (admin; E01-REQ-24, E01-REQ-25). Restoring a shown person changes nothing
 	// (POST /people/{id}/restore)
 	PostPeopleIdRestore(w http.ResponseWriter, r *http.Request, id Id)
 	// PostSignInRequests Ask for an emailed sign-in link (E01-REQ-01, E01-REQ-03; AD-15)
@@ -1322,6 +1326,20 @@ func (response GetHiddenPeople200JSONResponse) VisitGetHiddenPeopleResponse(w ht
 	return err
 }
 
+type GetHiddenPeople404JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetHiddenPeople404JSONResponse) VisitGetHiddenPeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMeRequestObject struct {
 }
 
@@ -1749,6 +1767,20 @@ func (response DeletePeopleIdAccess204Response) VisitDeletePeopleIdAccessRespons
 	return nil
 }
 
+type DeletePeopleIdAccess404JSONResponse struct{ ErrorJSONResponse }
+
+func (response DeletePeopleIdAccess404JSONResponse) VisitDeletePeopleIdAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPeopleIdAccessRequestObject struct {
 	Id Id `json:"id"`
 }
@@ -1799,6 +1831,20 @@ type PostPeopleIdHide204Response struct {
 func (response PostPeopleIdHide204Response) VisitPostPeopleIdHideResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
+}
+
+type PostPeopleIdHide404JSONResponse struct{ ErrorJSONResponse }
+
+func (response PostPeopleIdHide404JSONResponse) VisitPostPeopleIdHideResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type PutPeopleIdInvitationRequestObject struct {
@@ -1947,6 +1993,20 @@ type PostPeopleIdRestore204Response struct {
 func (response PostPeopleIdRestore204Response) VisitPostPeopleIdRestoreResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
+}
+
+type PostPeopleIdRestore404JSONResponse struct{ ErrorJSONResponse }
+
+func (response PostPeopleIdRestore404JSONResponse) VisitPostPeopleIdRestoreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ErrorJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type PostSignInRequestsRequestObject struct {
@@ -2118,7 +2178,7 @@ type StrictServerInterface interface {
 	// PostEventsAppeared Report profile load time (E01-REQ-37; AD-20)
 	// (POST /events/appeared)
 	PostEventsAppeared(ctx context.Context, request PostEventsAppearedRequestObject) (PostEventsAppearedResponseObject, error)
-	// GetHiddenPeople Hidden people (admin)
+	// GetHiddenPeople Hidden people, most recently hidden first (admin; E01-REQ-22, E01-REQ-24)
 	// (GET /hidden-people)
 	GetHiddenPeople(ctx context.Context, request GetHiddenPeopleRequestObject) (GetHiddenPeopleResponseObject, error)
 	// GetMe The current viewer (E01-REQ-02, E01-REQ-07; AD-16)
@@ -2136,7 +2196,7 @@ type StrictServerInterface interface {
 	// PatchParentLinksId Change the parent kind (admin). An unknown link gives 404 not_found
 	// (PATCH /parent-links/{id})
 	PatchParentLinksId(ctx context.Context, request PatchParentLinksIdRequestObject) (PatchParentLinksIdResponseObject, error)
-	// GetPeople Find people by name (E01-REQ-40 to E01-REQ-42). In S2 the admin only, for the family picker: a case-insensitive part of the first, middle, last or nickname; fewer than two letters finds nobody. Anyone else gets 404 not_found
+	// GetPeople Find shown people by name (E01-REQ-40 to E01-REQ-42), for the admin and every invited or signed-in relative (S4): any part of the first, middle, last or nickname, ignoring letter case and accents, so "Pena" finds "Peña". Fewer than two letters after trimming spaces finds nobody; at most 20 people; hidden people never appear (AD-19). Anyone else gets 404 not_found
 	// (GET /people)
 	GetPeople(ctx context.Context, request GetPeopleRequestObject) (GetPeopleResponseObject, error)
 	// PostPeople Add a person (admin; E01-REQ-09 to E01-REQ-13; AD-17). A missing or invalid field gives 422 invalid_field
@@ -2148,13 +2208,13 @@ type StrictServerInterface interface {
 	// PatchPeopleId Change a person (admin; E01-REQ-15). A missing or invalid field gives 422 invalid_field
 	// (PATCH /people/{id})
 	PatchPeopleId(ctx context.Context, request PatchPeopleIdRequestObject) (PatchPeopleIdResponseObject, error)
-	// DeletePeopleIdAccess Remove a relative's access (admin; E01-REQ-08; AD-16)
+	// DeletePeopleIdAccess Remove a relative's access (admin; E01-REQ-08; AD-16). The relative's next request gets not_found and their sessions end everywhere; the profile stays. A person with no invitation, or already removed, changes nothing
 	// (DELETE /people/{id}/access)
 	DeletePeopleIdAccess(ctx context.Context, request DeletePeopleIdAccessRequestObject) (DeletePeopleIdAccessResponseObject, error)
-	// GetPeopleIdAccess Access state for one person (admin)
+	// GetPeopleIdAccess Access state for one person, hidden people included (admin)
 	// (GET /people/{id}/access)
 	GetPeopleIdAccess(ctx context.Context, request GetPeopleIdAccessRequestObject) (GetPeopleIdAccessResponseObject, error)
-	// PostPeopleIdHide Hide a person and end their access (admin; E01-REQ-22, E01-REQ-23; AD-19)
+	// PostPeopleIdHide Hide a person and end their access (admin; E01-REQ-22, E01-REQ-23; AD-19). The person, photo and family links are kept; the person is left out of every other read, and their profile answers not_found to every viewer, the admin included. Hiding a hidden person changes nothing
 	// (POST /people/{id}/hide)
 	PostPeopleIdHide(ctx context.Context, request PostPeopleIdHideRequestObject) (PostPeopleIdHideResponseObject, error)
 	// PutPeopleIdInvitation Invite or re-invite a living person (admin; E01-REQ-04 to E01-REQ-06; AD-15)
@@ -2166,7 +2226,7 @@ type StrictServerInterface interface {
 	// PutPeopleIdPhoto Upload a photo, max 20 MB, JPEG, PNG or HEIC (admin; E01-REQ-14; AD-18)
 	// (PUT /people/{id}/photo)
 	PutPeopleIdPhoto(ctx context.Context, request PutPeopleIdPhotoRequestObject) (PutPeopleIdPhotoResponseObject, error)
-	// PostPeopleIdRestore Restore a hidden person; access stays removed (admin; E01-REQ-24, E01-REQ-25)
+	// PostPeopleIdRestore Restore a hidden person with their family links; access stays removed until a new invitation (admin; E01-REQ-24, E01-REQ-25). Restoring a shown person changes nothing
 	// (POST /people/{id}/restore)
 	PostPeopleIdRestore(ctx context.Context, request PostPeopleIdRestoreRequestObject) (PostPeopleIdRestoreResponseObject, error)
 	// PostSignInRequests Ask for an emailed sign-in link (E01-REQ-01, E01-REQ-03; AD-15)
@@ -2887,69 +2947,77 @@ func (sh *strictHandler) PatchSpouseLinksId(w http.ResponseWriter, r *http.Reque
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"e/+hwH3Lz12LOtBV/+Hjzceb/xsA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

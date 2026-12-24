@@ -80,12 +80,13 @@ type Service struct {
 	pool   *pgxpool.Pool
 	q      *recorddb.Queries
 	photos *Photos
+	access AccessEnder
 	now    func() time.Time
 }
 
-// NewService builds the record service.
-func NewService(pool *pgxpool.Pool, photos *Photos) *Service {
-	return &Service{pool: pool, q: recorddb.New(pool), photos: photos, now: time.Now}
+// NewService builds the record service. accessEnder ends a hidden relative's access.
+func NewService(pool *pgxpool.Pool, photos *Photos, accessEnder AccessEnder) *Service {
+	return &Service{pool: pool, q: recorddb.New(pool), photos: photos, access: accessEnder, now: time.Now}
 }
 
 // Create adds a person (E01-REQ-09 to E01-REQ-13).
@@ -166,7 +167,8 @@ func (s *Service) Living(ctx context.Context, viewer access.Viewer, id uuid.UUID
 }
 
 // Get returns one person shaped for the viewer (AD-3), with their close family
-// and signed photo links, all signed in one batch (AD-18).
+// and signed photo links, all signed in one batch (AD-18). A hidden person is
+// not_found for every viewer, the admin included (AD-19).
 func (s *Service) Get(ctx context.Context, viewer access.Viewer, id uuid.UUID) (Person, error) {
 	if !viewer.IsAdmin() && !viewer.IsRelative() {
 		return Person{}, shared.ErrNotFound

@@ -39,6 +39,17 @@ func (q *Queries) InsertAdmin(ctx context.Context, arg InsertAdminParams) error 
 	return err
 }
 
+const isAdminUser = `-- name: IsAdminUser :one
+select exists (select 1 from app_admin where auth_user_id = $1)
+`
+
+func (q *Queries) IsAdminUser(ctx context.Context, authUserID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isAdminUser, authUserID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const linkAdminPerson = `-- name: LinkAdminPerson :execrows
 update app_admin set person_id = $1 where auth_user_id = $2
 `

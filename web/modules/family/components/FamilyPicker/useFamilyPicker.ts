@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
-import { findPeople } from '@/modules/family/services/actions';
-import { type FoundPerson, MIN_PICKER_LETTERS } from '@/modules/family/services';
+import { useState } from 'react';
+import type { FoundPerson } from '@/modules/family/services';
+import { hasEnoughLetters, useNameLookup } from '@/modules/family/services/useNameLookup';
 
 /**
  * The picker's lookup: asks from the second letter, keeps only the newest
@@ -12,22 +12,20 @@ export function useFamilyPicker(personId: string, onOffline: () => void) {
   const [results, setResults] = useState<FoundPerson[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
-  const latest = useRef(0);
+  const { lookup, cancel } = useNameLookup();
 
   const search = async (value: string) => {
     setQuery(value);
     setHasFailed(false);
-    const request = latest.current + 1;
-    latest.current = request;
-    if (value.trim().length < MIN_PICKER_LETTERS) {
+    if (!hasEnoughLetters(value)) {
+      cancel();
       setResults([]);
       setIsSearching(false);
       return;
     }
     setIsSearching(true);
-    const reply = await findPeople(value).catch(() => ({ kind: 'failed' }) as const);
-    // A slower, older reply never replaces a newer one.
-    if (request !== latest.current) {
+    const reply = await lookup(value);
+    if (!reply) {
       return;
     }
     setIsSearching(false);
@@ -35,7 +33,7 @@ export function useFamilyPicker(personId: string, onOffline: () => void) {
       onOffline();
       return;
     }
-    if (reply.kind === 'failed') {
+    if (reply.kind !== 'found') {
       setResults([]);
       setHasFailed(true);
       return;
@@ -43,14 +41,13 @@ export function useFamilyPicker(personId: string, onOffline: () => void) {
     setResults(reply.people.filter((person) => person.id !== personId));
   };
   const clear = () => {
-    latest.current += 1;
+    cancel();
     setQuery('');
     setResults([]);
     setIsSearching(false);
     setHasFailed(false);
   };
 
-  const hasEnoughLetters = query.trim().length >= MIN_PICKER_LETTERS;
-  const showNone = hasEnoughLetters && !isSearching && !hasFailed && results.length === 0;
+  const showNone = hasEnoughLetters(query) && !isSearching && !hasFailed && results.length === 0;
   return { query, results, hasFailed, showNone, search, clear };
 }

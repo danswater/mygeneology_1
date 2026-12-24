@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { AddYourselfFirst, AdminRefusal } from '@/modules/access';
+import { AddYourselfFirst, AdminRefusal, RestoreYourselfFirst } from '@/modules/access';
 import { landingPath, loadAdminViewer } from '@/modules/access/services';
 
 export default async function Welcome() {
@@ -9,6 +9,9 @@ export default async function Welcome() {
   }
   if (admin.viewer.personId) {
     redirect(landingPath(admin.viewer));
+  }
+  if (admin.viewer.ownRecordHidden) {
+    return <RestoreYourselfFirst />;
   }
   return <AddYourselfFirst />;
 }

@@ -48,7 +48,9 @@ func (q *Queries) BirthDates(ctx context.Context, ids []uuid.UUID) ([]BirthDates
 }
 
 const deleteParentLink = `-- name: DeleteParentLink :execrows
-delete from parent_link where id = $1
+delete from parent_link
+where parent_link.id = $1::uuid
+    and not exists (select 1 from person p where p.id in (parent_link.parent_id, parent_link.child_id) and p.hidden_at is not null)
 `
 
 func (q *Queries) DeleteParentLink(ctx context.Context, id uuid.UUID) (int64, error) {
@@ -60,7 +62,9 @@ func (q *Queries) DeleteParentLink(ctx context.Context, id uuid.UUID) (int64, er
 }
 
 const deleteSpouseLink = `-- name: DeleteSpouseLink :execrows
-delete from spouse_link where id = $1
+delete from spouse_link
+where spouse_link.id = $1::uuid
+    and not exists (select 1 from person p where p.id in (spouse_link.person_a_id, spouse_link.person_b_id) and p.hidden_at is not null)
 `
 
 func (q *Queries) DeleteSpouseLink(ctx context.Context, id uuid.UUID) (int64, error) {
@@ -159,9 +163,10 @@ func (q *Queries) ParentLinkID(ctx context.Context, arg ParentLinkIDParams) (uui
 }
 
 const personExists = `-- name: PersonExists :one
-select exists (select 1 from person where id = $1)
+select exists (select 1 from person where id = $1 and hidden_at is null)
 `
 
+// A hidden person can't be linked (AD-19).
 func (q *Queries) PersonExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, personExists, id)
 	var exists bool
@@ -170,16 +175,20 @@ func (q *Queries) PersonExists(ctx context.Context, id uuid.UUID) (bool, error) 
 }
 
 const setParentLinkKind = `-- name: SetParentLinkKind :execrows
-update parent_link set kind = $2 where id = $1
+update parent_link set kind = $1
+where parent_link.id = $2::uuid
+    and not exists (select 1 from person p where p.id in (parent_link.parent_id, parent_link.child_id) and p.hidden_at is not null)
 `
 
 type SetParentLinkKindParams struct {
-	ID   uuid.UUID
 	Kind string
+	ID   uuid.UUID
 }
 
+// A link to a hidden person is kept for the restore, so it can't be changed
+// or removed: it is not_found (AD-19).
 func (q *Queries) SetParentLinkKind(ctx context.Context, arg SetParentLinkKindParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setParentLinkKind, arg.ID, arg.Kind)
+	result, err := q.db.Exec(ctx, setParentLinkKind, arg.Kind, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -187,16 +196,18 @@ func (q *Queries) SetParentLinkKind(ctx context.Context, arg SetParentLinkKindPa
 }
 
 const setSpouseLinkStatus = `-- name: SetSpouseLinkStatus :execrows
-update spouse_link set status = $2 where id = $1
+update spouse_link set status = $1
+where spouse_link.id = $2::uuid
+    and not exists (select 1 from person p where p.id in (spouse_link.person_a_id, spouse_link.person_b_id) and p.hidden_at is not null)
 `
 
 type SetSpouseLinkStatusParams struct {
-	ID     uuid.UUID
 	Status string
+	ID     uuid.UUID
 }
 
 func (q *Queries) SetSpouseLinkStatus(ctx context.Context, arg SetSpouseLinkStatusParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setSpouseLinkStatus, arg.ID, arg.Status)
+	result, err := q.db.Exec(ctx, setSpouseLinkStatus, arg.Status, arg.ID)
 	if err != nil {
 		return 0, err
 	}

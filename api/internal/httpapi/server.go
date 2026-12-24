@@ -25,10 +25,11 @@ type Viewers interface {
 	LinkAdminPerson(ctx context.Context, viewer access.Viewer, personID uuid.UUID) error
 }
 
-// Invitations invites people and reads their access (AD-15, AD-16).
+// Invitations invites people, reads their access and removes it (AD-15, AD-16).
 type Invitations interface {
 	Invite(ctx context.Context, viewer access.Viewer, personID uuid.UUID, email string) (access.Access, error)
 	Access(ctx context.Context, viewer access.Viewer, personID uuid.UUID) (access.Access, error)
+	Remove(ctx context.Context, viewer access.Viewer, personID uuid.UUID) error
 }
 
 // SignInRequests sends sign-in links.

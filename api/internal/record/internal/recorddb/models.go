@@ -48,6 +48,7 @@ type Person struct {
 	PhotoID      *uuid.UUID
 	CreatedAt    pgtype.Timestamptz
 	UpdatedAt    pgtype.Timestamptz
+	HiddenAt     pgtype.Timestamptz
 }
 
 type Relative struct {
@@ -58,6 +59,7 @@ type Relative struct {
 	Status     string
 	InvitedAt  pgtype.Timestamptz
 	RemovedAt  pgtype.Timestamptz
+	AccessFrom pgtype.Timestamptz
 }
 
 type SpouseLink struct {

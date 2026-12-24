@@ -23,9 +23,29 @@ func (q *Queries) CanSignIn(ctx context.Context, email string) (bool, error) {
 	return exists, err
 }
 
+const claimAdminRelative = `-- name: ClaimAdminRelative :exec
+update relative set auth_user_id = $1::uuid, status = 'active'
+where relative.email = $2 and relative.auth_user_id is null and relative.status = 'invited'
+  and not exists (select 1 from relative held where held.auth_user_id = $1::uuid)
+`
+
+type ClaimAdminRelativeParams struct {
+	AuthUserID uuid.UUID
+	Email      string
+}
+
+// The admin's own invitation, signed in by her sign-in whenever it began:
+// the sign-in rule above keeps a removed relative's old session out, and the
+// admin is the admin whatever her relative row says.
+func (q *Queries) ClaimAdminRelative(ctx context.Context, arg ClaimAdminRelativeParams) error {
+	_, err := q.db.Exec(ctx, claimAdminRelative, arg.AuthUserID, arg.Email)
+	return err
+}
+
 const claimRelative = `-- name: ClaimRelative :one
 update relative set auth_user_id = $1::uuid, status = 'active'
 where relative.email = $2 and relative.auth_user_id is null and relative.status = 'invited'
+  and date_trunc('second', relative.access_from) <= $3::timestamptz
   and not exists (select 1 from relative held where held.auth_user_id = $1::uuid)
 returning person_id
 `
@@ -33,22 +53,25 @@ returning person_id
 type ClaimRelativeParams struct {
 	AuthUserID uuid.UUID
 	Email      string
+	SignedInAt pgtype.Timestamptz
 }
 
 // A relative's first verified sign-in links their Supabase user and marks them
-// signed in. Only an invited row with no user yet can be claimed, and only by
-// a user no other relative row holds.
+// signed in. Only an invited row with no user yet can be claimed, only by a
+// user no other relative row holds, and only with a sign-in made since their
+// access began (see RelativeByAuthUser).
 func (q *Queries) ClaimRelative(ctx context.Context, arg ClaimRelativeParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, claimRelative, arg.AuthUserID, arg.Email)
+	row := q.db.QueryRow(ctx, claimRelative, arg.AuthUserID, arg.Email, arg.SignedInAt)
 	var person_id uuid.UUID
 	err := row.Scan(&person_id)
 	return person_id, err
 }
 
 const emailHolder = `-- name: EmailHolder :one
-select person_id from relative where email = $1
+select person_id from relative where email = $1 and status <> 'removed'
 `
 
+// A removed relative holds no address (00005).
 func (q *Queries) EmailHolder(ctx context.Context, email string) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, emailHolder, email)
 	var person_id uuid.UUID
@@ -84,12 +107,22 @@ func (q *Queries) LockInvitation(ctx context.Context, personID uuid.UUID) error 
 const relativeByAuthUser = `-- name: RelativeByAuthUser :one
 
 select person_id from relative
-where auth_user_id = $1 and status in ('invited', 'active')
+where auth_user_id = $1::uuid and status in ('invited', 'active')
+  and date_trunc('second', access_from) <= $2::timestamptz
 `
 
+type RelativeByAuthUserParams struct {
+	AuthUserID uuid.UUID
+	SignedInAt pgtype.Timestamptz
+}
+
 // Relatives and their invitations (AD-16). Only access reads or writes relative.
-func (q *Queries) RelativeByAuthUser(ctx context.Context, authUserID *uuid.UUID) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, relativeByAuthUser, authUserID)
+// A relative's sign-in counts only when it began since their access did
+// (access_from), on every request: a session from before a removal never
+// comes back, even once the relative signs in again (S4). Supabase gives the
+// sign-in time in whole seconds.
+func (q *Queries) RelativeByAuthUser(ctx context.Context, arg RelativeByAuthUserParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, relativeByAuthUser, arg.AuthUserID, arg.SignedInAt)
 	var person_id uuid.UUID
 	err := row.Scan(&person_id)
 	return person_id, err
@@ -112,9 +145,52 @@ func (q *Queries) RelativeByPerson(ctx context.Context, personID uuid.UUID) (Rel
 	return i, err
 }
 
+const releaseRemovedAddress = `-- name: ReleaseRemovedAddress :exec
+update relative set auth_user_id = null
+where email = $1 and person_id <> $2::uuid and status = 'removed'
+`
+
+type ReleaseRemovedAddressParams struct {
+	Email    string
+	PersonID uuid.UUID
+}
+
+// When another person is invited with a removed relative's address, the
+// removed row lets go of its Supabase user too: Supabase has one user per
+// address, and that user may then claim the new invitation.
+func (q *Queries) ReleaseRemovedAddress(ctx context.Context, arg ReleaseRemovedAddressParams) error {
+	_, err := q.db.Exec(ctx, releaseRemovedAddress, arg.Email, arg.PersonID)
+	return err
+}
+
+const removeRelative = `-- name: RemoveRelative :one
+update relative set status = 'removed', removed_at = coalesce(relative.removed_at, now())
+where relative.person_id = $1::uuid
+returning auth_user_id, email,
+  exists (select 1 from relative other where other.email = relative.email and other.person_id <> relative.person_id and other.status <> 'removed')::boolean as address_moved
+`
+
+type RemoveRelativeRow struct {
+	AuthUserID   *uuid.UUID
+	Email        string
+	AddressMoved bool
+}
+
+// Removing access, by the admin or by hiding the person (E01-REQ-08,
+// E01-REQ-23): the row stays, so the access card reads removed and a new
+// invitation can give access again. Repeating it changes nothing but still
+// names the user, so their sessions can be ended again; once another relative
+// holds the address, address_moved says those sessions are theirs now.
+func (q *Queries) RemoveRelative(ctx context.Context, personID uuid.UUID) (RemoveRelativeRow, error) {
+	row := q.db.QueryRow(ctx, removeRelative, personID)
+	var i RemoveRelativeRow
+	err := row.Scan(&i.AuthUserID, &i.Email, &i.AddressMoved)
+	return i, err
+}
+
 const replaceRelativeEmail = `-- name: ReplaceRelativeEmail :exec
 update relative
-set email = $1, auth_user_id = null, status = 'invited', invited_at = now(), removed_at = null
+set email = $1, auth_user_id = null, status = 'invited', invited_at = now(), access_from = now(), removed_at = null
 where person_id = $2
 `
 
@@ -124,7 +200,8 @@ type ReplaceRelativeEmailParams struct {
 }
 
 // A new address ends the old one: its user is unlinked and the relative is
-// invited again (owner decision, 2026-12-24).
+// invited again (owner decision, 2026-12-24). Inviting a removed relative
+// does the same with either address (S4).
 func (q *Queries) ReplaceRelativeEmail(ctx context.Context, arg ReplaceRelativeEmailParams) error {
 	_, err := q.db.Exec(ctx, replaceRelativeEmail, arg.Email, arg.PersonID)
 	return err
@@ -134,6 +211,7 @@ const touchInvitation = `-- name: TouchInvitation :exec
 update relative set invited_at = now() where person_id = $1
 `
 
+// A resend: the invitation's date moves, the start of access does not.
 func (q *Queries) TouchInvitation(ctx context.Context, personID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, touchInvitation, personID)
 	return err

@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 
-type IconName = 'cake' | 'pin' | 'dove' | 'lock' | 'search' | 'me' | 'tree' | 'menu' | 'plus' | 'edit' | 'out' | 'cloud' | 'person' | 'mail';
+type IconName = 'cake' | 'pin' | 'dove' | 'lock' | 'search' | 'me' | 'tree' | 'menu' | 'plus' | 'edit' | 'out' | 'cloud' | 'person' | 'mail' | 'eye';
 
 type IconProps = { name: IconName; size?: number; sx?: stylex.StyleXStyles };
 
@@ -57,6 +57,12 @@ const PATHS: Record<IconName, React.ReactNode> = {
     </>
   ),
   cloud: <path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9zM4 4l16 16" />,
+  eye: (
+    <>
+      <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
 };
 
 const styles = stylex.create({

@@ -77,6 +77,7 @@ export const sizes = stylex.defineVars({
   avatarProfile: '96px',
   avatarRing: '4px',
   avatarRow: '48px',
+  personRow: '64px',
   cover: '96px',
   tabBar: '56px',
   tabIndicator: '3px',

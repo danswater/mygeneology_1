@@ -31,3 +31,15 @@ func (s *Server) GetPeopleIdAccess(ctx context.Context, req apigen.GetPeopleIdAc
 	}
 	return apigen.GetPeopleIdAccess200JSONResponse(toAccess(a)), nil
 }
+
+// DeletePeopleIdAccess removes a relative's access (E01-REQ-08).
+func (s *Server) DeletePeopleIdAccess(ctx context.Context, req apigen.DeletePeopleIdAccessRequestObject) (apigen.DeletePeopleIdAccessResponseObject, error) { //nolint:revive // name comes from the API description.
+	v, err := s.viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.invitations.Remove(ctx, v, req.Id); err != nil {
+		return nil, err
+	}
+	return apigen.DeletePeopleIdAccess204Response{}, nil
+}

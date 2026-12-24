@@ -8,6 +8,8 @@ type PageShellProps = {
   children: React.ReactNode;
   isAdmin: boolean;
   signOut: () => Promise<void>;
+  /** A note that outlasts moves between pages, such as Undo after a Hide. */
+  notice?: React.ReactNode;
 };
 
 const styles = stylex.create({
@@ -44,6 +46,15 @@ const styles = stylex.create({
     textDecoration: 'none',
   },
   mark: { backgroundColor: colors.primary, borderRadius: radii.sm, height: space.md, width: space.md },
+  iconLink: {
+    alignItems: 'center',
+    borderRadius: radii.sm,
+    color: colors.ink,
+    display: 'flex',
+    height: space.touch,
+    justifyContent: 'center',
+    width: space.touch,
+  },
   main: { flexGrow: 1, paddingBlockEnd: space.lg },
   tabs: {
     backgroundColor: colors.card,
@@ -53,6 +64,8 @@ const styles = stylex.create({
     display: 'flex',
     insetBlockEnd: 0,
     position: 'sticky',
+    // Above the page's notes, so the Menu sheet that opens from here covers them.
+    zIndex: 25,
   },
   tab: {
     alignItems: 'center',
@@ -81,7 +94,7 @@ const styles = stylex.create({
 });
 
 /** Top bar, page column and bottom tab bar for signed-in pages. */
-export function PageShell({ children, isAdmin, signOut }: PageShellProps) {
+export function PageShell({ children, isAdmin, signOut, notice }: PageShellProps) {
   return (
     <div {...stylex.props(styles.root)}>
       <header {...stylex.props(styles.top)}>
@@ -89,17 +102,21 @@ export function PageShell({ children, isAdmin, signOut }: PageShellProps) {
           <span {...stylex.props(styles.mark)} />
           MyGeneology
         </Link>
+        <Link href="/search" aria-label="Search" {...stylex.props(styles.iconLink, styles.focus)}>
+          <Icon name="search" size={22} />
+        </Link>
       </header>
       <main {...stylex.props(styles.main)}>{children}</main>
+      {notice}
       <nav aria-label="Main" {...stylex.props(styles.tabs)}>
         <Link href="/" {...stylex.props(styles.tab, styles.focus)}>
           <Icon name="me" size={24} />
           Me
         </Link>
-        <button type="button" disabled title="Comes with search" {...stylex.props(styles.tab, styles.disabled)}>
+        <Link href="/search" {...stylex.props(styles.tab, styles.focus)}>
           <Icon name="search" size={24} />
           Search
-        </button>
+        </Link>
         <button type="button" disabled title="Comes with the family tree" {...stylex.props(styles.tab, styles.disabled)}>
           <Icon name="tree" size={24} />
           Tree

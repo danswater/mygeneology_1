@@ -60,7 +60,7 @@ func (q *Queries) DirectKin(ctx context.Context, id uuid.UUID) ([]DirectKinRow, 
 
 const kinPeople = `-- name: KinPeople :many
 select id, first_name, last_name, nickname, sex, birth_year, birth_month, birth_day, photo_id
-from person where id = any($1::uuid[])
+from person where id = any($1::uuid[]) and hidden_at is null
 `
 
 type KinPeopleRow struct {
@@ -75,6 +75,9 @@ type KinPeopleRow struct {
 	PhotoID    *uuid.UUID
 }
 
+// Hidden kin are left out here, so every link that touches a hidden person
+// drops off the Family card (AD-19). Sibling kinds are still worked out over a
+// hidden parent's links, so his children stay each other's siblings.
 func (q *Queries) KinPeople(ctx context.Context, ids []uuid.UUID) ([]KinPeopleRow, error) {
 	rows, err := q.db.Query(ctx, kinPeople, ids)
 	if err != nil {

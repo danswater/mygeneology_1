@@ -11,22 +11,26 @@ import (
 	"github.com/google/uuid"
 )
 
-const clearPersonPhoto = `-- name: ClearPersonPhoto :exec
-update person set photo_id = null, updated_at = now() where id = $1
+const clearPersonPhoto = `-- name: ClearPersonPhoto :execrows
+update person set photo_id = null, updated_at = now() where id = $1 and hidden_at is null
 `
 
-func (q *Queries) ClearPersonPhoto(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, clearPersonPhoto, id)
-	return err
+func (q *Queries) ClearPersonPhoto(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, clearPersonPhoto, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const personPhotoID = `-- name: PersonPhotoID :one
 
-select photo_id from person where id = $1
+select photo_id from person where id = $1 and hidden_at is null
 `
 
 // A person's photo (E01-REQ-14, AD-18). The files live in storage; the
 // person row holds only the photo id.
+// A hidden person's photo can't be changed (AD-19).
 func (q *Queries) PersonPhotoID(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, personPhotoID, id)
 	var photo_id *uuid.UUID
@@ -34,8 +38,8 @@ func (q *Queries) PersonPhotoID(ctx context.Context, id uuid.UUID) (*uuid.UUID, 
 	return photo_id, err
 }
 
-const setPersonPhoto = `-- name: SetPersonPhoto :exec
-update person set photo_id = $1::uuid, updated_at = now() where id = $2
+const setPersonPhoto = `-- name: SetPersonPhoto :execrows
+update person set photo_id = $1::uuid, updated_at = now() where id = $2 and hidden_at is null
 `
 
 type SetPersonPhotoParams struct {
@@ -43,7 +47,10 @@ type SetPersonPhotoParams struct {
 	ID      uuid.UUID
 }
 
-func (q *Queries) SetPersonPhoto(ctx context.Context, arg SetPersonPhotoParams) error {
-	_, err := q.db.Exec(ctx, setPersonPhoto, arg.PhotoID, arg.ID)
-	return err
+func (q *Queries) SetPersonPhoto(ctx context.Context, arg SetPersonPhotoParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setPersonPhoto, arg.PhotoID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

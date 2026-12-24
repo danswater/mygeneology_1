@@ -3,7 +3,7 @@ import { type Browser, type BrowserContext, expect, type Page, test } from '@pla
 import { messagesTo, newSignInLink } from '../support/mailpit';
 import { watchSupabase } from '../support/network';
 import { query, resetStack } from '../support/reset';
-import { signIn, signOut } from '../support/signIn';
+import { expectNoEmailWhileOneArrives, signIn, signOut } from '../support/signIn';
 import { ADMIN_EMAIL, API_URL } from '../support/stack';
 
 // Story S3: Peter is invited and sees his family safely, with an invented family.
@@ -264,24 +264,6 @@ test('New address replaces the old: Peter.new signs in; the old address gets no 
   await expect(phone.page.getByText('This is you')).toBeVisible();
   await phone.context.close();
 });
-
-/**
- * Asks for a sign-in link for `silent`, then for `control`, and waits for the
- * control's email; by then `silent` must have had no new email. Each request
- * gets the same "Check your email" reply.
- */
-async function expectNoEmailWhileOneArrives(page: Page, silent: string, control: string): Promise<void> {
-  const silentBefore = new Set((await messagesTo(silent)).map((m) => m.ID));
-  const controlBefore = new Set((await messagesTo(control)).map((m) => m.ID));
-  for (const email of [silent, control]) {
-    await page.goto('/sign-in');
-    await page.getByLabel('Your email').fill(email);
-    await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
-    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-  }
-  expect(await newSignInLink(control, controlBefore, 10_000)).toBeTruthy();
-  expect((await messagesTo(silent)).filter((m) => !silentBefore.has(m.ID))).toHaveLength(0);
-}
 
 // The session cookie holds the Supabase access token, which the web passes on to the API.
 async function sessionToken(page: Page): Promise<string> {

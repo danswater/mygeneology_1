@@ -38,6 +38,16 @@ export async function verifySignIn(formData: FormData): Promise<void> {
   redirect('/');
 }
 
+/**
+ * Signs out a viewer the API refused, on the Not available page, without
+ * leaving it; the next page is Sign in (Design, Signed out on refusal). Only
+ * this browser's session goes: the API has already ended the rest.
+ */
+export async function signOutRefused(): Promise<void> {
+  const supabase = await createSupabaseServer();
+  await supabase.auth.signOut({ scope: 'local' });
+}
+
 export async function signOut(): Promise<void> {
   const supabase = await createSupabaseServer();
   await supabase.auth.signOut();
@@ -105,4 +115,20 @@ async function holderName(holderId: string): Promise<string> {
     return 'Another relative';
   }
   return fullName(reply.data);
+}
+
+export type RemoveAccessResult = { kind: 'removed' } | { kind: 'offline' } | { kind: 'failed' };
+
+/** Removes a relative's access (E01-REQ-08); the Invite and access screen then reads removed. */
+export async function removeAccess(personId: string): Promise<RemoveAccessResult> {
+  const client = await api();
+  const reply = await client.DELETE('/people/{id}/access', { params: { path: { id: personId } } });
+  if (reply.response.ok) {
+    revalidatePath(`/people/${personId}/invite`);
+    return { kind: 'removed' };
+  }
+  // A 204 reply has no body, so unwrap does not apply.
+  const error = new ApiError(reply.response.status, reply.error?.error);
+  logger.info({ domain: 'access', context: 'removeAccess', personId, code: error.code });
+  return isOffline(error) ? { kind: 'offline' } : { kind: 'failed' };
 }

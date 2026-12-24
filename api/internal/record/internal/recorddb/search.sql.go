@@ -14,8 +14,11 @@ import (
 const searchPeople = `-- name: SearchPeople :many
 
 select id, first_name, middle_name, last_name, nickname, birth_year, photo_id from person
-where first_name ilike $1 or middle_name ilike $1
-    or last_name ilike $1 or nickname ilike $1
+where hidden_at is null
+    and (unaccent(first_name) ilike unaccent($1::text)
+        or unaccent(middle_name) ilike unaccent($1::text)
+        or unaccent(last_name) ilike unaccent($1::text)
+        or unaccent(nickname) ilike unaccent($1::text))
 order by lower(first_name), lower(coalesce(last_name, '')), id
 limit $2
 `
@@ -35,7 +38,9 @@ type SearchPeopleRow struct {
 	PhotoID    *uuid.UUID
 }
 
-// The family picker's name lookup: pattern is an escaped ilike pattern.
+// Search by name (E01-REQ-40) and the family picker: pattern is an escaped
+// ilike pattern. Any part of each name matches, ignoring case and accents, so
+// "Pena" finds "Peña". Hidden people never appear (AD-19).
 func (q *Queries) SearchPeople(ctx context.Context, arg SearchPeopleParams) ([]SearchPeopleRow, error) {
 	rows, err := q.db.Query(ctx, searchPeople, arg.Pattern, arg.MaxResults)
 	if err != nil {

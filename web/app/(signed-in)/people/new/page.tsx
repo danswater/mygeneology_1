@@ -10,7 +10,7 @@ export default async function NewPerson({ searchParams }: NewPersonProps) {
   if (admin.kind !== 'admin') {
     return <AdminRefusal reason={admin.kind} />;
   }
-  const isSelf = self === '1' && !admin.viewer.personId;
+  const isSelf = self === '1' && !admin.viewer.personId && !admin.viewer.ownRecordHidden;
   // A fresh key per visit gives a blank form, even when opened from this page's own menu.
   return <PersonForm key={crypto.randomUUID()} mode={isSelf ? 'self' : 'add'} initialValues={isSelf ? { ...EMPTY_PERSON_FORM, livingStatus: 'living' } : EMPTY_PERSON_FORM} />;
 }

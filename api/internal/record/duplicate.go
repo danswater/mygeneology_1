@@ -15,18 +15,22 @@ import (
 )
 
 // Match is an existing person who looks like the one being added (E01-REQ-13).
+// Hidden marks a hidden person, whom the admin can restore instead.
 type Match struct {
 	ID        uuid.UUID
 	Name      string
 	BirthYear int
 	Sex       string
+	Hidden    bool
 }
 
 // checkDuplicates refuses a new person whose first name, last name and birth
 // year match an existing person, ignoring case and accents. A person without
 // a birth year is never matched. The admin repeats the request with
 // acknowledgeWarnings to save anyway (AD-17). On an edit, except is the person
-// being edited, who never matches themself.
+// being edited, who never matches themself. Hidden people match too, marked
+// hidden: the one place besides the hidden list that names them (owner
+// decision, 2026-12-24).
 func (s *Service) checkDuplicates(ctx context.Context, in Input, except *uuid.UUID) error {
 	if in.Birth == nil {
 		return nil
@@ -43,6 +47,7 @@ func (s *Service) checkDuplicates(ctx context.Context, in Input, except *uuid.UU
 		if SameName(r.FirstName, in.FirstName) && SameName(deref(r.LastName), in.LastName) {
 			matches = append(matches, Match{
 				ID: r.ID, Name: FullName(r.FirstName, deref(r.MiddleName), deref(r.LastName)), BirthYear: in.Birth.Year, Sex: r.Sex,
+				Hidden: r.Hidden,
 			})
 		}
 	}
@@ -51,9 +56,11 @@ func (s *Service) checkDuplicates(ctx context.Context, in Input, except *uuid.UU
 	}
 	details := make([]map[string]any, 0, len(matches))
 	for _, m := range matches {
-		details = append(details, map[string]any{
-			"id": m.ID.String(), "name": m.Name, "birthYear": m.BirthYear, "sex": m.Sex,
-		})
+		match := map[string]any{"id": m.ID.String(), "name": m.Name, "birthYear": m.BirthYear, "sex": m.Sex}
+		if m.Hidden {
+			match["hidden"] = true
+		}
+		details = append(details, match)
 	}
 	return &shared.Error{
 		Status:  http.StatusConflict,

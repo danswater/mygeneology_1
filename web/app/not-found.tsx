@@ -1,5 +1,5 @@
-import { NotAvailablePage } from '@/components/NotAvailablePage';
+import { NotAvailable } from '@/modules/access';
 
 export default function NotFound() {
-  return <NotAvailablePage />;
+  return <NotAvailable />;
 }

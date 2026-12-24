@@ -1,0 +1,62 @@
+import * as stylex from '@stylexjs/stylex';
+import { colors, fontSize, space } from '@/app/tokens.stylex';
+import { Card } from '@/components/Card';
+import { CenteredMessage } from '@/components/CenteredMessage';
+import { Icon } from '@/components/Icon';
+import { LocalDate } from '@/components/LocalDate';
+import { PersonRow } from '@/components/PersonRow';
+import type { HiddenPerson } from '@/modules/hide/services';
+import { RestoreButton } from './RestoreButton';
+
+type HiddenPeoplePageProps = { people: HiddenPerson[] };
+
+const styles = stylex.create({
+  intro: { color: colors.inkMuted, marginBlock: 0 },
+  list: { listStyle: 'none', margin: 0, padding: 0 },
+  lock: { alignItems: 'center', color: colors.inkMuted, display: 'flex', fontSize: fontSize.caption, gap: space.xxs, paddingBlock: space.xs, paddingInline: space.md },
+});
+
+/** Menu › Hidden people (admin): every hidden person, each with Restore (E01-REQ-22, E01-REQ-24, E01-REQ-25). */
+export function HiddenPeoplePage({ people }: HiddenPeoplePageProps) {
+  return (
+    <>
+      <Card title="Hidden people">
+        <p {...stylex.props(styles.intro)}>Hidden people and their family links don&rsquo;t show to anyone until you restore them.</p>
+      </Card>
+      {people.length === 0 ? (
+        <CenteredMessage title="Nobody is hidden">
+          Hiding a person takes them and their family links off every profile and out of search. They appear here so you can restore them.
+        </CenteredMessage>
+      ) : (
+        <>
+          <ul aria-label="Hidden people" {...stylex.props(styles.list)}>
+            {people.map((person) => (
+              <li key={person.id}>
+                <PersonRow
+                  person={rowPerson(person)}
+                  detail={
+                    <>
+                      {person.birthYear ? `Born ${person.birthYear} · ` : ''}hidden <LocalDate iso={person.hiddenAt} />
+                    </>
+                  }
+                  action={<RestoreButton personId={person.id} name={person.name} />}
+                />
+              </li>
+            ))}
+          </ul>
+          <p {...stylex.props(styles.lock)}>
+            <Icon name="lock" size={14} />A restored relative needs a new invitation to sign in.
+          </p>
+        </>
+      )}
+    </>
+  );
+}
+
+// Helpers
+
+/** The row's person, with two initials from the full name: its first and last words (DESIGN.md, Avatar). */
+function rowPerson(person: HiddenPerson): { id: string; firstName: string; lastName?: string; name: string } {
+  const words = person.name.trim().split(/\s+/);
+  return { id: person.id, name: person.name, firstName: words[0] ?? '', lastName: words.length > 1 ? words[words.length - 1] : undefined };
+}

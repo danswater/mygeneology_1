@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { api, ApiError, pageData, unwrap } from '@/lib/api/server';
 import type { components } from '@/lib/api';
+import { accessToken } from '@/lib/supabase';
 
 export type Viewer = components['schemas']['Viewer'];
 export type Access = components['schemas']['Access'];
@@ -22,6 +23,22 @@ export const loadViewer = cache(async (): Promise<Viewer | undefined> => {
     throw error;
   }
 });
+
+/**
+ * True when someone is signed in but the API refuses them: a removed or
+ * hidden relative, or a sign-in the family record does not know (E01-REQ-08).
+ * Offline counts as not refused, so an outage never signs anyone out.
+ */
+export async function isRefusedViewer(): Promise<boolean> {
+  if (!(await accessToken())) {
+    return false;
+  }
+  try {
+    return (await loadViewer()) === undefined;
+  } catch {
+    return false;
+  }
+}
 
 /** The admin viewer, or why an admin page is refused: the record is offline, or the viewer is not the admin. */
 export type AdminViewer = { kind: 'admin'; viewer: Viewer } | { kind: AdminRefusalReason };

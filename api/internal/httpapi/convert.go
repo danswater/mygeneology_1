@@ -120,6 +120,10 @@ func toSearchResult(r record.SearchResult) apigen.SearchResult {
 	return out
 }
 
+func toHiddenPerson(h record.HiddenPerson) apigen.HiddenPerson {
+	return apigen.HiddenPerson{Id: h.ID, Name: h.Name, BirthYear: h.BirthYear, HiddenAt: h.HiddenAt}
+}
+
 func toDate(d *shared.PartialDate) *apigen.PartialDate {
 	if d == nil {
 		return nil
