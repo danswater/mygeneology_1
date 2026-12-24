@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="128" viewBox="0 0 480 128" role="img" aria-labelledby="title">
+  <title id="title">MyGeneology</title>
+  <style>
+    .tile { fill: #EEEFFB; }
+    .line { stroke: #4A55C9; }
+    .root { fill: #4A55C9; }
+    .gen1 { fill: #6E77D4; }
+    .gen2 { fill: #9CA2E2; }
+    .word { fill: #16171A; }
+    .accent { fill: #4A55C9; }
+    .tag { fill: #5C5F66; }
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: #23264A; }
+      .line { stroke: #8C95F0; }
+      .root, .accent { fill: #8C95F0; }
+      .gen1 { fill: #757DCB; }
+      .gen2 { fill: #585E9D; }
+      .word { fill: #EDEEF0; }
+      .tag { fill: #9A9DA6; }
+    }
+  </style>
+
+  <!-- Mark: one person, their two parents, their four grandparents. -->
+  <g transform="translate(4 4)">
+    <rect class="tile" width="120" height="120" rx="28"/>
+    <g class="line" fill="none" stroke-width="4" stroke-linecap="round">
+      <path d="M60 90 V82 C60 72 36 76 36 66"/>
+      <path d="M60 82 C60 72 84 76 84 66"/>
+      <path d="M36 58 C36 48 22 50 22 40"/>
+      <path d="M36 58 C36 48 50 50 50 40"/>
+      <path d="M84 58 C84 48 70 50 70 40"/>
+      <path d="M84 58 C84 48 98 50 98 40"/>
+    </g>
+    <circle class="gen2" cx="22" cy="32" r="8"/>
+    <circle class="gen2" cx="50" cy="32" r="8"/>
+    <circle class="gen2" cx="70" cy="32" r="8"/>
+    <circle class="gen2" cx="98" cy="32" r="8"/>
+    <circle class="gen1" cx="36" cy="62" r="9"/>
+    <circle class="gen1" cx="84" cy="62" r="9"/>
+    <circle class="root" cx="60" cy="94" r="11"/>
+  </g>
+
+  <!-- Wordmark, in the phone's system font like the site itself. -->
+  <text x="148" y="72" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="50" font-weight="650" letter-spacing="-1"><tspan class="word">My</tspan><tspan class="accent">Geneology</tspan></text>
+  <text x="150" y="104" class="tag" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="19" font-weight="500" letter-spacing="0.3">A private family tree, kept together</text>
+</svg>
