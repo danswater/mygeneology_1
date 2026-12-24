@@ -14,6 +14,14 @@ export function apiUrl(): string {
   return required('API_URL').replace(/\/$/, '');
 }
 
+/**
+ * The Go API's Cloud Run address, the audience of the web service's identity
+ * token (AD-12). Unset off the cloud, where no token is sent.
+ */
+export function apiAudience(): string | undefined {
+  return process.env.API_AUDIENCE?.trim() || undefined;
+}
+
 export function supabaseConfig(): { url: string; publishableKey: string } {
   return { url: required('SUPABASE_URL'), publishableKey: required('SUPABASE_PUBLISHABLE_KEY') };
 }
