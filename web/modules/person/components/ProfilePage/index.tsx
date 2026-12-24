@@ -4,6 +4,7 @@ import { Avatar } from '@/components/Avatar';
 import { ButtonLink } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Icon } from '@/components/Icon';
+import { AppearedReport } from '@/modules/activity';
 import { HideButton } from '@/modules/hide';
 import { FamilyCard } from '@/modules/person/components/FamilyCard';
 import type { Person } from '@/modules/person/services';
@@ -75,6 +76,7 @@ export function ProfilePage({ person, isAdmin }: ProfilePageProps) {
       <div {...stylex.props(styles.head)}>
         <Avatar person={person} photoUrl={person.photo?.large} alt={name} sx={styles.avatar} />
         <h1 {...stylex.props(styles.name)}>{name}</h1>
+        <AppearedReport personId={person.id} />
         {person.nickname ? <p {...stylex.props(styles.nickname)}>&ldquo;{person.nickname}&rdquo;</p> : null}
         {isAdmin ? <span {...stylex.props(styles.badge)}>{person.effectiveLiving ? 'Living' : 'Deceased'}</span> : null}
         {person.isViewer ? <span {...stylex.props(styles.badge)}>This is you</span> : null}

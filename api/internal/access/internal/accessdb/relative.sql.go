@@ -47,7 +47,7 @@ update relative set auth_user_id = $1::uuid, status = 'active'
 where relative.email = $2 and relative.auth_user_id is null and relative.status = 'invited'
   and date_trunc('second', relative.access_from) <= $3::timestamptz
   and not exists (select 1 from relative held where held.auth_user_id = $1::uuid)
-returning person_id
+returning id, person_id
 `
 
 type ClaimRelativeParams struct {
@@ -56,15 +56,41 @@ type ClaimRelativeParams struct {
 	SignedInAt pgtype.Timestamptz
 }
 
+type ClaimRelativeRow struct {
+	ID       uuid.UUID
+	PersonID uuid.UUID
+}
+
 // A relative's first verified sign-in links their Supabase user and marks them
 // signed in. Only an invited row with no user yet can be claimed, only by a
 // user no other relative row holds, and only with a sign-in made since their
 // access began (see RelativeByAuthUser).
-func (q *Queries) ClaimRelative(ctx context.Context, arg ClaimRelativeParams) (uuid.UUID, error) {
+func (q *Queries) ClaimRelative(ctx context.Context, arg ClaimRelativeParams) (ClaimRelativeRow, error) {
 	row := q.db.QueryRow(ctx, claimRelative, arg.AuthUserID, arg.Email, arg.SignedInAt)
-	var person_id uuid.UUID
-	err := row.Scan(&person_id)
-	return person_id, err
+	var i ClaimRelativeRow
+	err := row.Scan(&i.ID, &i.PersonID)
+	return i, err
+}
+
+const countRelativesWithAccess = `-- name: CountRelativesWithAccess :one
+select count(*)::integer from relative
+where status in ('invited', 'active')
+  and not exists (
+    select 1 from app_admin
+    where app_admin.person_id = relative.person_id or app_admin.auth_user_id = relative.auth_user_id
+  )
+`
+
+// Relatives with access for the Activity page (AD-22): invited or signed in,
+// leaving out the admin's own invitation, by her person record or her user.
+// Hiding a person removes their access in the same transaction (E01-REQ-23)
+// and a hidden person cannot be invited, so every row counted here has a
+// shown person.
+func (q *Queries) CountRelativesWithAccess(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countRelativesWithAccess)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const emailHolder = `-- name: EmailHolder :one
@@ -106,7 +132,7 @@ func (q *Queries) LockInvitation(ctx context.Context, personID uuid.UUID) error 
 
 const relativeByAuthUser = `-- name: RelativeByAuthUser :one
 
-select person_id from relative
+select id, person_id from relative
 where auth_user_id = $1::uuid and status in ('invited', 'active')
   and date_trunc('second', access_from) <= $2::timestamptz
 `
@@ -116,23 +142,29 @@ type RelativeByAuthUserParams struct {
 	SignedInAt pgtype.Timestamptz
 }
 
+type RelativeByAuthUserRow struct {
+	ID       uuid.UUID
+	PersonID uuid.UUID
+}
+
 // Relatives and their invitations (AD-16). Only access reads or writes relative.
 // A relative's sign-in counts only when it began since their access did
 // (access_from), on every request: a session from before a removal never
 // comes back, even once the relative signs in again (S4). Supabase gives the
 // sign-in time in whole seconds.
-func (q *Queries) RelativeByAuthUser(ctx context.Context, arg RelativeByAuthUserParams) (uuid.UUID, error) {
+func (q *Queries) RelativeByAuthUser(ctx context.Context, arg RelativeByAuthUserParams) (RelativeByAuthUserRow, error) {
 	row := q.db.QueryRow(ctx, relativeByAuthUser, arg.AuthUserID, arg.SignedInAt)
-	var person_id uuid.UUID
-	err := row.Scan(&person_id)
-	return person_id, err
+	var i RelativeByAuthUserRow
+	err := row.Scan(&i.ID, &i.PersonID)
+	return i, err
 }
 
 const relativeByPerson = `-- name: RelativeByPerson :one
-select email, status, invited_at from relative where person_id = $1
+select id, email, status, invited_at from relative where person_id = $1
 `
 
 type RelativeByPersonRow struct {
+	ID        uuid.UUID
 	Email     string
 	Status    string
 	InvitedAt pgtype.Timestamptz
@@ -141,7 +173,12 @@ type RelativeByPersonRow struct {
 func (q *Queries) RelativeByPerson(ctx context.Context, personID uuid.UUID) (RelativeByPersonRow, error) {
 	row := q.db.QueryRow(ctx, relativeByPerson, personID)
 	var i RelativeByPersonRow
-	err := row.Scan(&i.Email, &i.Status, &i.InvitedAt)
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Status,
+		&i.InvitedAt,
+	)
 	return i, err
 }
 

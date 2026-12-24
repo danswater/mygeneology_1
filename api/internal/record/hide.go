@@ -138,3 +138,16 @@ func (s *Service) Shown(ctx context.Context, id uuid.UUID) (bool, error) {
 	}
 	return shown, nil
 }
+
+// CountShown counts the people in the family record, hidden people left out
+// (admin only; E01-REQ-34, AD-22).
+func (s *Service) CountShown(ctx context.Context, viewer access.Viewer) (int, error) {
+	if !viewer.IsAdmin() {
+		return 0, shared.ErrNotFound
+	}
+	n, err := s.q.CountShownPeople(ctx)
+	if err != nil {
+		return 0, shared.DBError("count shown people", err)
+	}
+	return int(n), nil
+}

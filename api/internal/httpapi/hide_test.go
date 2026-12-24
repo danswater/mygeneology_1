@@ -271,7 +271,7 @@ func TestHidingARelativeEndsAccess(t *testing.T) {
 	}
 	sender := &recordingSender{}
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	signIn := access.NewSignIn(sender, access.NewInvitations(h.viewers, h.record, h.inviter, access.NewRemovals(h.viewers, h.sessions, logger), logger), adminEmail, access.SignInLimits{}, logger)
+	signIn := access.NewSignIn(sender, access.NewInvitations(h.viewers, h.record, h.inviter, access.NewRemovals(h.viewers, h.sessions, logger), h.events, logger), adminEmail, access.SignInLimits{}, logger)
 	signIn.Request(context.Background(), "req", "peter@example.com")
 	if len(sender.sent) != 0 {
 		t.Fatalf("links sent to restored Peter = %v, want none", sender.sent)

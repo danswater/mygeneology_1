@@ -34,6 +34,9 @@ const (
 type Viewer struct {
 	Role       Role
 	AuthUserID uuid.UUID
+	// ID is the viewer's own row: the relative's id, or the admin's app_admin
+	// id. Activity events name their actor by it (AD-9).
+	ID uuid.UUID
 	// PersonID is the viewer's own person record, if linked.
 	PersonID *uuid.UUID
 }
@@ -141,14 +144,16 @@ func (s *Service) viewerForClaims(ctx context.Context, claims Claims) (Viewer, e
 // the sign-in must have begun since the relative's access did (S4).
 func relativeByUser(ctx context.Context, q *accessdb.Queries, claims Claims) (Viewer, bool, error) {
 	byUser := accessdb.RelativeByAuthUserParams{AuthUserID: claims.UserID, SignedInAt: signedInAt(claims)}
-	personID, err := q.RelativeByAuthUser(ctx, byUser)
+	row, err := q.RelativeByAuthUser(ctx, byUser)
 	if errors.Is(err, pgx.ErrNoRows) {
-		personID, err = q.ClaimRelative(ctx, claimParams(claims))
+		var claimed accessdb.ClaimRelativeRow
+		claimed, err = q.ClaimRelative(ctx, claimParams(claims))
+		row = accessdb.RelativeByAuthUserRow(claimed)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		// A request racing this one may have just claimed the row for the
 		// same user; this new statement sees that claim.
-		personID, err = q.RelativeByAuthUser(ctx, byUser)
+		row, err = q.RelativeByAuthUser(ctx, byUser)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Viewer{}, false, nil
@@ -156,7 +161,7 @@ func relativeByUser(ctx context.Context, q *accessdb.Queries, claims Claims) (Vi
 	if err != nil {
 		return Viewer{}, false, shared.DBError("select relative", err)
 	}
-	return Viewer{Role: RoleRelative, AuthUserID: claims.UserID, PersonID: &personID}, true, nil
+	return Viewer{Role: RoleRelative, AuthUserID: claims.UserID, ID: row.ID, PersonID: &row.PersonID}, true, nil
 }
 
 func claimParams(claims Claims) accessdb.ClaimRelativeParams {
@@ -190,6 +195,19 @@ func (s *Service) LinkAdminPerson(ctx context.Context, viewer Viewer, personID u
 	return nil
 }
 
+// CountWithAccess counts relatives with access for the Activity page (admin
+// only; AD-22): invited or signed in, leaving out the admin.
+func (s *Service) CountWithAccess(ctx context.Context, viewer Viewer) (int, error) {
+	if !viewer.IsAdmin() {
+		return 0, shared.ErrNotFound
+	}
+	n, err := s.q.CountRelativesWithAccess(ctx)
+	if err != nil {
+		return 0, shared.DBError("count relatives with access", err)
+	}
+	return int(n), nil
+}
+
 func (s *Service) isAdminEmail(email string) bool {
 	return isAdminEmail(s.adminEmail, email)
 }
@@ -206,12 +224,12 @@ func normalEmail(email string) string {
 }
 
 func adminByUser(ctx context.Context, q *accessdb.Queries, userID uuid.UUID) (Viewer, bool, error) {
-	personID, err := q.AdminPersonID(ctx, userID)
+	row, err := q.AdminByUser(ctx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Viewer{}, false, nil
 	}
 	if err != nil {
 		return Viewer{}, false, shared.DBError("select app_admin", err)
 	}
-	return Viewer{Role: RoleAdmin, AuthUserID: userID, PersonID: personID}, true, nil
+	return Viewer{Role: RoleAdmin, AuthUserID: userID, ID: row.ID, PersonID: row.PersonID}, true, nil
 }

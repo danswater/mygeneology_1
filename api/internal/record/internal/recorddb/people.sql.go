@@ -12,6 +12,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countShownPeople = `-- name: CountShownPeople :one
+select count(*)::integer from person where hidden_at is null
+`
+
+// Tree growth for the Activity page (E01-REQ-34; AD-22): every shown person,
+// the admin's own entries included.
+func (q *Queries) CountShownPeople(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countShownPeople)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getPerson = `-- name: GetPerson :one
 select id, first_name, middle_name, last_name, nickname, sex,
     birth_year, birth_month, birth_day, birth_about,

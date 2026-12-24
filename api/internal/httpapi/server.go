@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/danswater/mygeneology_1/api/internal/access"
+	"github.com/danswater/mygeneology_1/api/internal/analytics"
 	"github.com/danswater/mygeneology_1/api/internal/apigen"
 	"github.com/danswater/mygeneology_1/api/internal/record"
 	"github.com/danswater/mygeneology_1/api/internal/shared"
@@ -43,14 +44,15 @@ type Server struct {
 	invitations Invitations
 	signIn      SignInRequests
 	record      *record.Service
+	analytics   *analytics.Service
 	logger      *slog.Logger
 }
 
 var _ apigen.StrictServerInterface = (*Server)(nil)
 
 // NewServer builds the handlers.
-func NewServer(viewers Viewers, invitations Invitations, signIn SignInRequests, rec *record.Service, logger *slog.Logger) *Server {
-	return &Server{viewers: viewers, invitations: invitations, signIn: signIn, record: rec, logger: logger}
+func NewServer(viewers Viewers, invitations Invitations, signIn SignInRequests, rec *record.Service, events *analytics.Service, logger *slog.Logger) *Server {
+	return &Server{viewers: viewers, invitations: invitations, signIn: signIn, record: rec, analytics: events, logger: logger}
 }
 
 // Handler returns the API's http.Handler with validation and logging.

@@ -9,6 +9,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ActivityEvent struct {
+	ID         uuid.UUID
+	Name       string
+	ActorID    *uuid.UUID
+	PersonID   *uuid.UUID
+	DurationMs *int32
+	Device     *string
+	OccurredAt pgtype.Timestamptz
+}
+
 type AppAdmin struct {
 	ID         uuid.UUID
 	AuthUserID uuid.UUID

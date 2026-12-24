@@ -40,3 +40,8 @@ order by hidden_at desc, id;
 -- Any person, hidden or shown, for the admin's access card.
 -- name: PersonKnown :one
 select exists (select 1 from person where id = $1);
+
+-- Tree growth for the Activity page (E01-REQ-34; AD-22): every shown person,
+-- the admin's own entries included.
+-- name: CountShownPeople :one
+select count(*)::integer from person where hidden_at is null;

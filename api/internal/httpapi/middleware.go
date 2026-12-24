@@ -118,8 +118,7 @@ func validationError(err error) error {
 	}
 	var schemaErr *openapi3.SchemaError
 	if errors.As(err, &schemaErr) {
-		// For a missing required property the pointer already ends with its name.
-		field := strings.Join(schemaErr.JSONPointer(), ".")
+		field := strings.Join(fieldPath(schemaErr), ".")
 		if field == "" {
 			field = "body"
 		}
@@ -130,6 +129,27 @@ func validationError(err error) error {
 		return shared.InvalidField(field, message)
 	}
 	return shared.InvalidField("body", "The request could not be read.")
+}
+
+// fieldPath is the path to the value a schema error is about. For a missing
+// required property the pointer usually ends with its name; for an inline
+// body schema it stops at the object, so the first missing name is added.
+func fieldPath(schemaErr *openapi3.SchemaError) []string {
+	path := schemaErr.JSONPointer()
+	object, ok := schemaErr.Value.(map[string]any)
+	if schemaErr.SchemaField != "required" || schemaErr.Schema == nil || !ok {
+		return path
+	}
+	for _, name := range schemaErr.Schema.Required {
+		if _, has := object[name]; has {
+			continue
+		}
+		if len(path) > 0 && path[len(path)-1] == name {
+			return path
+		}
+		return append(path, name)
+	}
+	return path
 }
 
 func isPhotoUpload(r *http.Request) bool {

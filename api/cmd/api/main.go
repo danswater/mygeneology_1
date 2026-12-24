@@ -17,6 +17,7 @@ import (
 	"github.com/davidbyttow/govips/v2/vips"
 
 	"github.com/danswater/mygeneology_1/api/internal/access"
+	"github.com/danswater/mygeneology_1/api/internal/analytics"
 	"github.com/danswater/mygeneology_1/api/internal/httpapi"
 	"github.com/danswater/mygeneology_1/api/internal/record"
 	"github.com/danswater/mygeneology_1/api/internal/shared"
@@ -81,10 +82,11 @@ func run(logger *slog.Logger) error {
 	store := record.NewSupabaseStorage(cfg.supabaseURL, cfg.supabasePublicURL, cfg.secretKey, "person-photos", httpClient)
 	removals := access.NewRemovals(viewers, access.NewAuthSessions(pool), logger)
 	rec := record.NewService(pool, record.NewPhotos(store), removals)
-	invitations := access.NewInvitations(viewers, rec, auth, removals, logger)
+	events := analytics.NewService(pool, rec, viewers, time.Now)
+	invitations := access.NewInvitations(viewers, rec, auth, removals, events, logger)
 	signIn := access.NewSignIn(auth, invitations, cfg.adminEmail, access.SignInLimits{MinReply: signInMinReply, NoThrottle: cfg.noSignInThrottle}, logger)
 
-	handler, err := httpapi.NewServer(viewers, invitations, signIn, rec, logger).Handler()
+	handler, err := httpapi.NewServer(viewers, invitations, signIn, rec, events, logger).Handler()
 	if err != nil {
 		return err
 	}

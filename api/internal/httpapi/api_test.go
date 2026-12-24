@@ -23,6 +23,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/danswater/mygeneology_1/api/internal/access"
+	"github.com/danswater/mygeneology_1/api/internal/analytics"
 	"github.com/danswater/mygeneology_1/api/internal/httpapi"
 	"github.com/danswater/mygeneology_1/api/internal/record"
 	"github.com/danswater/mygeneology_1/api/internal/shared"
@@ -190,6 +191,8 @@ type harness struct {
 	sessions *fakeSessions
 	viewers  *access.Service
 	record   *record.Service
+	events   *analytics.Service
+	clock    *fakeClock
 	admin    string
 }
 
@@ -209,14 +212,38 @@ func newHarnessWithPool(t *testing.T, pool *pgxpool.Pool) *harness {
 	viewers := access.NewService(pool, fakeVerifier{}, adminEmail)
 	removals := access.NewRemovals(viewers, sessions, logger)
 	rec := record.NewService(pool, record.NewPhotos(store), removals)
-	invitations := access.NewInvitations(viewers, rec, inviter, removals, logger)
-	handler, err := httpapi.NewServer(viewers, invitations, signIn, rec, logger).Handler()
+	clock := &fakeClock{}
+	events := analytics.NewService(pool, rec, viewers, clock.now)
+	invitations := access.NewInvitations(viewers, rec, inviter, removals, events, logger)
+	handler, err := httpapi.NewServer(viewers, invitations, signIn, rec, events, logger).Handler()
 	if err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	return &harness{t: t, pool: pool, server: server, store: store, signIn: signIn, inviter: inviter, sessions: sessions, viewers: viewers, record: rec, admin: uuid.NewString() + "|" + adminEmail}
+	return &harness{t: t, pool: pool, server: server, store: store, signIn: signIn, inviter: inviter, sessions: sessions, viewers: viewers, record: rec, events: events, clock: clock, admin: uuid.NewString() + "|" + adminEmail}
+}
+
+// fakeClock is analytics' clock: the real time until a test sets one.
+type fakeClock struct {
+	mu  sync.Mutex
+	at  time.Time
+	set bool
+}
+
+func (c *fakeClock) now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.set {
+		return c.at
+	}
+	return time.Now()
+}
+
+func (c *fakeClock) setTo(t time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.at, c.set = t, true
 }
 
 type reply struct {

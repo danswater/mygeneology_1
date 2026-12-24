@@ -11,17 +11,22 @@ import (
 	"github.com/google/uuid"
 )
 
-const adminPersonID = `-- name: AdminPersonID :one
+const adminByUser = `-- name: AdminByUser :one
 
-select person_id from app_admin where auth_user_id = $1
+select id, person_id from app_admin where auth_user_id = $1
 `
 
+type AdminByUserRow struct {
+	ID       uuid.UUID
+	PersonID *uuid.UUID
+}
+
 // The admin row (E01-REQ-02). Only access reads or writes app_admin.
-func (q *Queries) AdminPersonID(ctx context.Context, authUserID uuid.UUID) (*uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, adminPersonID, authUserID)
-	var person_id *uuid.UUID
-	err := row.Scan(&person_id)
-	return person_id, err
+func (q *Queries) AdminByUser(ctx context.Context, authUserID uuid.UUID) (AdminByUserRow, error) {
+	row := q.db.QueryRow(ctx, adminByUser, authUserID)
+	var i AdminByUserRow
+	err := row.Scan(&i.ID, &i.PersonID)
+	return i, err
 }
 
 const insertAdmin = `-- name: InsertAdmin :exec

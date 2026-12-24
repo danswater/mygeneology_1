@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"log/slog"
 
 	"github.com/danswater/mygeneology_1/api/internal/apigen"
 )
@@ -19,7 +20,9 @@ func (s *Server) PostPeople(ctx context.Context, req apigen.PostPeopleRequestObj
 	return apigen.PostPeople201JSONResponse(toPerson(p)), nil
 }
 
-// GetPeopleId returns one person.
+// GetPeopleId returns one person, and records a relative's open of it
+// (E01-REQ-35). A refused request records nothing. The profile matters more
+// than the count, so an open that fails to record is logged, not returned.
 func (s *Server) GetPeopleId(ctx context.Context, req apigen.GetPeopleIdRequestObject) (apigen.GetPeopleIdResponseObject, error) { //nolint:revive // name comes from the API description.
 	v, err := s.viewer(ctx)
 	if err != nil {
@@ -28,6 +31,10 @@ func (s *Server) GetPeopleId(ctx context.Context, req apigen.GetPeopleIdRequestO
 	p, err := s.record.Get(ctx, v, req.Id)
 	if err != nil {
 		return nil, err
+	}
+	if err := s.analytics.ProfileOpened(ctx, v, req.Id); err != nil {
+		s.logger.LogAttrs(ctx, slog.LevelError, "open not recorded",
+			slog.String("requestId", requestID(ctx)), slog.String("personId", req.Id.String()), slog.String("code", errorCode(err)))
 	}
 	return apigen.GetPeopleId200JSONResponse(toPerson(p)), nil
 }
