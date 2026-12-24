@@ -11,9 +11,11 @@ on:
 permissions:
   contents: read
 
+# A newer push cancels an older pull request run. Runs on main queue instead,
+# so a deploy is never stopped halfway (story 1.7).
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   GO_VERSION: '1.27.5'
@@ -140,3 +142,114 @@ jobs:
           name: playwright-report
           path: tests/playwright-report
           retention-days: 7
+
+  # Story 1.7: after every CI job passes on a push to main, build the three
+  # images and deploy them to Cloud Run in Singapore. Google Cloud is reached
+  # through workload identity federation; no key is stored in GitHub. Secrets
+  # come from Secret Manager; the repository variables hold only names, ids and
+  # public values (the family's names and the admin email never appear here).
+  deploy:
+    name: Deploy to Cloud Run
+    needs: [secret-scan, api, web, tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'danswater/mygeneology_1'
+    runs-on: ubuntu-24.04
+    environment: live
+    concurrency:
+      group: deploy-live
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REGION: asia-southeast1
+      PROJECT: ${{ vars.GCP_PROJECT_ID }}
+      REGISTRY: asia-southeast1-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/mygeneology
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Sign Docker in to Artifact Registry
+        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and push the API image
+        uses: docker/build-push-action@v6
+        with:
+          context: api
+          push: true
+          tags: ${{ env.REGISTRY }}/api:${{ env.TAG }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+      - name: Build and push the web image
+        uses: docker/build-push-action@v6
+        with:
+          context: web
+          push: true
+          tags: ${{ env.REGISTRY }}/web:${{ env.TAG }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+      - name: Build and push the backup image
+        uses: docker/build-push-action@v6
+        with:
+          context: ops/backup
+          push: true
+          tags: ${{ env.REGISTRY }}/backup:${{ env.TAG }}
+          cache-from: type=gha,scope=backup
+          cache-to: type=gha,scope=backup,mode=max
+
+      # Migrations run before the new API takes traffic; a failed migration
+      # fails this step, so nothing below runs and the services stay as they are.
+      - name: Run the migrations
+        run: |
+          gcloud run jobs deploy migrate --project "$PROJECT" --region "$REGION" \
+            --image "$REGISTRY/api:$TAG" \
+            --command /usr/local/bin/goose --args up \
+            --service-account "${{ vars.GCP_API_SERVICE_ACCOUNT }}" \
+            --set-env-vars GOOSE_DRIVER=postgres,GOOSE_MIGRATION_DIR=/migrations \
+            --set-secrets GOOSE_DBSTRING=database-url:latest \
+            --max-retries 0 --task-timeout 10m \
+            --labels "commit-sha=$TAG" \
+            --execute-now --wait
+
+      - name: Deploy the API
+        run: |
+          gcloud run deploy api --project "$PROJECT" --region "$REGION" \
+            --image "$REGISTRY/api:$TAG" \
+            --service-account "${{ vars.GCP_API_SERVICE_ACCOUNT }}" \
+            --no-allow-unauthenticated \
+            --set-secrets DATABASE_URL=database-url:latest,SUPABASE_SECRET_KEY=supabase-secret-key:latest,ADMIN_EMAIL=admin-email:latest \
+            --set-env-vars "SUPABASE_URL=${{ vars.SUPABASE_URL }}" \
+            --min-instances 0 --max-instances 2 --cpu-boost \
+            --labels "commit-sha=$TAG" \
+            --quiet
+          # Only the web service's identity may call the API (AD-12).
+          gcloud run services add-iam-policy-binding api --project "$PROJECT" --region "$REGION" \
+            --member "serviceAccount:${{ vars.GCP_WEB_SERVICE_ACCOUNT }}" --role roles/run.invoker \
+            --quiet >/dev/null
+          echo "API_URL=$(gcloud run services describe api --project "$PROJECT" --region "$REGION" --format 'value(status.url)')" >> "$GITHUB_ENV"
+
+      - name: Deploy the web service
+        run: |
+          gcloud run deploy web --project "$PROJECT" --region "$REGION" \
+            --image "$REGISTRY/web:$TAG" \
+            --service-account "${{ vars.GCP_WEB_SERVICE_ACCOUNT }}" \
+            --allow-unauthenticated \
+            --set-secrets FAMILY_NAME=family-name:latest,ADMIN_NAME=admin-name:latest \
+            --set-env-vars "API_URL=$API_URL,API_AUDIENCE=$API_URL,SUPABASE_URL=${{ vars.SUPABASE_URL }},SUPABASE_PUBLISHABLE_KEY=${{ vars.SUPABASE_PUBLISHABLE_KEY }}" \
+            --min-instances 0 --max-instances 2 --cpu-boost \
+            --labels "commit-sha=$TAG" \
+            --quiet
+
+      - name: Update the nightly backup job
+        run: |
+          gcloud run jobs deploy backup --project "$PROJECT" --region "$REGION" \
+            --image "$REGISTRY/backup:$TAG" \
+            --service-account "${{ vars.GCP_BACKUP_SERVICE_ACCOUNT }}" \
+            --set-secrets DATABASE_URL=database-url:latest,SUPABASE_SECRET_KEY=supabase-secret-key:latest \
+            --set-env-vars "SUPABASE_URL=${{ vars.SUPABASE_URL }},AGE_RECIPIENT=${{ vars.AGE_RECIPIENT }},BACKUP_BUCKET=${{ vars.BACKUP_BUCKET }}" \
+            --max-retries 0 --task-timeout 30m \
+            --labels "commit-sha=$TAG" \
+            --quiet

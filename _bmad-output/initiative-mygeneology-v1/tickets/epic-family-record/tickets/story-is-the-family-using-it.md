@@ -13,7 +13,7 @@ hitl: false
 risk: medium
 tracker_id: "6"
 remote: "https://github.com/danswater/mygeneology_1/issues/6"
-tracker_status: backlog
+tracker_status: done
 ---
 
 # Is the family using it?

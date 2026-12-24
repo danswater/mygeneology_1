@@ -1,7 +1,9 @@
 import 'server-only';
 import createClient from 'openapi-fetch';
-import { apiUrl } from '@/lib/env';
+import { apiAudience, apiUrl } from '@/lib/env';
+import { logger } from '@/lib/logger';
 import { accessToken } from '@/lib/supabase';
+import { serviceIdentityToken } from './identity';
 import type { components, paths } from './schema.gen';
 
 type ErrorBody = components['schemas']['Error']['error'];
@@ -34,7 +36,9 @@ export function isNotFound(error: unknown): boolean {
 
 /**
  * A typed client for the Go API, called from the server only. It passes on the
- * signed-in person's Supabase token (AD-12); a network failure reads as offline.
+ * signed-in person's Supabase token, and on Cloud Run the web service's own
+ * identity token, which Cloud Run checks before the API sees the call (AD-12).
+ * A network or identity failure reads as offline.
  */
 export async function api() {
   const token = await accessToken();
@@ -44,8 +48,13 @@ export async function api() {
     cache: 'no-store',
     fetch: async (request) => {
       try {
+        const identity = await serviceIdentityToken(apiAudience());
+        if (identity) {
+          request.headers.set('X-Serverless-Authorization', `Bearer ${identity}`);
+        }
         return await fetch(request);
       } catch {
+        logger.warn({ domain: 'api', context: 'fetch', code: 'api_unreachable' });
         return new Response(JSON.stringify({ error: { code: 'database_unavailable', message: 'Unreachable.' } }), {
           status: 503,
           headers: { 'Content-Type': 'application/json' },
