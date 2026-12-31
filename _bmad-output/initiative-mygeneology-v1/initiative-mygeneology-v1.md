@@ -9,6 +9,7 @@ companions:
   - _bmad-output/initiative-mygeneology-v1/prd-mygeneology/prd-mygeneology.md
   - _bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md
   - _bmad-output/initiative-mygeneology-v1/decision-record-backend-pattern/decision-record-backend-pattern.md
+  - _bmad-output/initiative-mygeneology-v1/decision-record-railway-trial/decision-record-railway-trial.md
 risk: high
 ---
 
@@ -84,6 +85,7 @@ Counter-metric: the share of submitted answers the admin rejects or corrects sta
 - brainstorm — _bmad-output/initiative-mygeneology-v1/brainstorm-mygeneology-web-app/ideas.md
 - arch-spine — _bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md, decisions AD-1 to AD-14, Consistency conventions, Stack, Contract index, Explicitly deferred decisions
 - decision-record — _bmad-output/initiative-mygeneology-v1/decision-record-backend-pattern/decision-record-backend-pattern.md, rules BP-1 to BP-8, Recipe: add an endpoint, Consequences (follow-ups before S3)
+- decision-record — _bmad-output/initiative-mygeneology-v1/decision-record-railway-trial/decision-record-railway-trial.md, the temporary host until 1.7 is done: Decision, Consequences, Confirmation
 
 ## Notes
 

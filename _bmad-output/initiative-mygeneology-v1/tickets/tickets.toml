@@ -24,7 +24,7 @@ title = "Contribute by link"
 description = "A relative answers a short form with gap questions, and the admin approves the answer into the tree."
 covers = ["CAP-5", "CAP-6"]
 okrs = ["OKR-1", "OKR-2", "OKR-3"]
-after = [{ epic = 1, needs = "people, invitations and activity analytics" }, { epic = 2, needs = "the tree, where the approved answer shows" }]
+after = [{ epic = 1, needs = "people, invitations and activity analytics; and the move to Google Cloud (1.7), with its restore test and cold-start measure, before the first fill-in link goes out" }, { epic = 2, needs = "the tree, where the approved answer shows" }]
 
 [[epic]]
 id = 4
