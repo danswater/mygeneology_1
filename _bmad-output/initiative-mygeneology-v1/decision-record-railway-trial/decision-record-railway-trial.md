@@ -2,7 +2,7 @@
 title: "Railway as a temporary host before Google Cloud"
 template: decision-record
 version: 1.4.0
-status: draft
+status: final
 created: "2026-12-31"
 updated: "2026-12-31"
 sources:
