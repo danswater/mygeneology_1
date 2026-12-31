@@ -13,7 +13,7 @@ hitl: false
 risk: high
 tracker_id: "5"
 remote: "https://github.com/danswater/mygeneology_1/issues/5"
-tracker_status: backlog
+tracker_status: done
 ---
 
 # Find anyone, fix anything
