@@ -6,8 +6,8 @@ parent: epic-family-record
 covers: []
 okrs: [OKR-5]
 invariants: [INV-2, INV-4]
-context: [_bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md, _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/arch-epic-family-record/arch-epic-family-record.md, _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/epic-family-record.md, _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/tickets/story-peter-is-invited-and-sees-his-family-safely.md, _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/tickets/story-is-the-family-using-it.md]
-after: [5]
+context: [_bmad-output/initiative-mygeneology-v1/decision-record-railway-trial/decision-record-railway-trial.md, _bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md, _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/arch-epic-family-record/arch-epic-family-record.md, _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/epic-family-record.md, _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/tickets/story-is-the-family-using-it.md, _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/tickets/story-the-first-relatives-use-the-record-on-railway.md]
+after: [8]
 refined: true
 hitl: true
 risk: high
@@ -20,13 +20,13 @@ tracker_status: backlog
 
 ## Description
 
-MyGeneology goes live on Google Cloud Run in Singapore, with the real family entered from day one. Every merge to `main` that passes CI deploys both services. A nightly job copies the record, encrypted with a key only the owner holds, and emails the owner if it fails. Before the first fill-in link goes out, the owner proves a backup restores and that phones meet the 4 s floor on cold starts.
+MyGeneology moves from Railway (story 1.8) to its production home, Google Cloud Run in Singapore, once the owner gives the go signal. The people and photos already entered stay in the same Supabase project. Every merge to `main` that passes CI deploys both services. A nightly job copies the record, encrypted with a key only the owner holds, and emails the owner if it fails. Before the first fill-in link goes out, the owner proves a backup restores and that phones meet the 4 s floor on cold starts.
 
 **Deploy.** A GitHub Actions workflow builds the web and API containers and deploys them after CI passes on `main`. GitHub reaches Google Cloud without a stored key. Migrations run before the new API takes traffic. Secrets live in Google Secret Manager, never in GitHub or the repository (AD-2). The API accepts calls only from the web service's Cloud Run identity (AD-12).
 
 **Backup.** A Cloud Run job, started nightly by Cloud Scheduler, dumps the database and copies the photos. It encrypts both with the owner's `age` public key and uploads them to a Standard bucket in `us-central1`, keeping the last 30 copies (AD-11, AD-21).
 
-**Person steps (hitl).** The owner sets up Google Cloud, GitHub's access to it, and the secrets. They turn the Singapore Supabase project from story 1.3's phone check into the live one: test data cleared, sign-in addresses pointed at the live site, sign-ups off, and the Gmail sender and email templates. Story 1.3's person step was never finished, so it is folded in here. They make the `age` key pair and keep the private key only in their password manager. Then they run the restore test and the cold-start phone measurement.
+**Person steps (hitl).** The owner sets up Google Cloud, GitHub's access to it, and the secrets, reusing the `age` key pair from story 1.8. They merge pull request #24, which starts the first deploy. They point Supabase's sign-in addresses at the new site, tell relatives, replace the credentials Railway held, and delete the Railway project. Then they run the restore test and the cold-start phone measurement.
 
 ## Requirements
 
@@ -51,19 +51,18 @@ MyGeneology goes live on Google Cloud Run in Singapore, with the real family ent
 - **Decision — Instance cap:** The deploy workflow shall set both services' maximum instances to 2.
 - **Spine — Built for libvips:** The Go API's container shall decode JPEG, PNG and HEIC photos with libvips 8.19.
 
-**The live Supabase project (person step)**
+**The move from Railway (person step)**
 
-- **Decision — Reuse the Singapore project:** The owner shall make story 1.3's Singapore Supabase project the live project.
-- **Decision — Start clean:** The owner shall delete every test person, photo, relative and Supabase user from the live project before entering the first real person.
-- **AD-15 — Sign-ups off:** The live Supabase project shall refuse public sign-ups.
-- **AD-7 — Live site URL:** The live Supabase project shall set its site URL to the live web address.
-- **AD-7 — Live sign-in addresses:** The live Supabase project shall allow sign-in redirects only to the live web address.
-- **AD-2 — Data API off:** The live Supabase project shall keep its Data API turned off.
-- **AD-2 — Row level security:** The live Supabase project shall keep row level security on every table, with no public policies.
-- **AD-18 — Photo bucket:** The live Supabase project shall hold a private `person-photos` bucket that accepts only JPEG files up to 5 MiB.
-- **AD-7 — Gmail sender:** The live Supabase project shall send sign-in and invitation emails through the family's Gmail account with an app password.
-- **AD-7 — Email templates:** The live Supabase project shall use the invitation and sign-in email templates in `supabase/templates/`, each linking to the sign-in link page.
-- **E01-REQ-01 at deployment:** The owner shall set the admin email address as a secret on the live Go API before the first sign-in.
+- **Railway record — Go signal first:** The owner shall start the Google Cloud setup only after the family's full go signal.
+- **Railway record — Real people kept:** The move shall delete no person, photo, relative or Supabase user from the live project.
+- **Railway record — Runbook without the wipe:** `docs/go-live.md` shall hold no step that deletes people, photos, relatives or Supabase users.
+- **AD-7 — Live site URL:** WHEN the first Cloud Run deploy serves the site, the owner shall set the live Supabase project's site URL to the Cloud Run web address.
+- **AD-7 — Live sign-in addresses:** WHEN the first Cloud Run deploy serves the site, the owner shall allow sign-in redirects only to the Cloud Run web address.
+- **Railway record — Relatives told:** WHEN sign-in works at the Cloud Run web address, the owner shall tell every relative with access the new address.
+- **Railway record — Database password replaced:** WHEN sign-in works at the Cloud Run web address, the owner shall replace the live database password.
+- **Railway record — Secret key replaced:** WHEN sign-in works at the Cloud Run web address, the owner shall replace the Supabase secret key.
+- **Railway record — Railway deleted:** WHEN the site works with the replaced credentials, the owner shall delete the Railway project.
+- **E01-REQ-01 at deployment:** The owner shall set the admin email address as a secret on the live Go API before the first sign-in on Cloud Run.
 
 **Backup**
 
@@ -92,13 +91,14 @@ MyGeneology goes live on Google Cloud Run in Singapore, with the real family ent
 - **Decision — Cold opens:** The owner shall open a profile 10 times on a relative's phone over mobile data, each time after Cloud Run shows both services at 0 instances.
 - **INV-4 — Cold-start reading:** WHEN the 10 cold opens finish, the 8th-fastest of their 10 `profile_appeared` durations shall be under 4 s.
 - **AD-14 — Always-on fallback:** IF cold-start phone load time misses 4 s for 75% of opens, THEN the owner shall keep one web instance always running.
-- **Decision — Real invitation on a phone:** The owner shall invite one real relative and confirm the invitation email arrives and signs them in on a phone (story 1.3's unfinished person step).
+- **Railway record — Relative signs in again:** WHEN a relative invited during the Railway period signs in at the Cloud Run web address on a phone, MyGeneology shall open that relative's own profile.
 
 ## Invariants & Boundaries
 
-- Binding invariants: `INV-2 — invite-only access`, held on the live site by sign-ups off, AD-12 and AD-16; `INV-4 — load floor`, measured on the live site here.
+- Binding invariants: `INV-2 — invite-only access`, held on the live site by sign-ups off (set in 1.8), AD-12 and AD-16; `INV-4 — load floor`, measured on the live site here.
 - OKRs: OKR-5 gets its first real reading here, from 1.5's Activity page.
 - Must not change: any screen, API call or behaviour from stories 1.1 to 1.5; CI's existing jobs, which the deploy waits on.
+- Must not change: the Supabase settings from story 1.8, other than the site URL and the redirect address.
 - Out of this story: a domain of the family's own (spine, Explicitly deferred decisions); paid Supabase (moves at 80% of a free limit or after the first unplanned pause); fill-in links (Contribute by link epic).
 
 ## Verification
@@ -115,14 +115,16 @@ MyGeneology goes live on Google Cloud Run in Singapore, with the real family ent
 | AD-12, Web passes its identity | The admin opens her profile on the live site | The profile loads | Live check |
 | Scale to zero, Startup boost, Instance cap | Describe both services | Minimum instances 0; maximum 2; startup CPU boost on | `gcloud run services describe` |
 | Viewer token kept | Any signed-in page on the live site | The API answers as that viewer (`GET /me` gives the right role) | Live check |
-| Data API off, Row level security, Photo bucket | Supabase dashboard of the live project | Data API off; RLS on every table, no policies; `person-photos` private, JPEG only, 5 MiB | Person step |
-| Live site URL | Supabase Auth settings | Site URL and the only redirect are the live web address | Person step |
+| Go signal first | Notes of this story, before the setup starts | The `Unknown:` line is replaced by a dated decision | Document read |
+| Real people kept | People, photo, relative and Supabase user counts just before and just after the first deploy | Equal, except for changes the owner made in between | Supabase dashboard; counts only in the result file |
+| Runbook without the wipe | `docs/go-live.md` before pull request #24 merges | No `truncate`, and no step that deletes photos or users | Code review |
+| Live site URL, Live sign-in addresses | Supabase Auth settings after the first deploy | Site URL and the only redirect are the Cloud Run web address | Person step |
+| Database password replaced, Secret key replaced, Railway deleted | After both credentials are replaced | The live site loads a profile with a photo; the old database password is refused; the Railway project is gone | Person step |
 | Pause alarm, Counts logged | A nightly run's logs; a run while the project is paused (or its database address broken) | Logs show people and photo counts; the paused run fails and the owner gets the email | Log read; person step |
 | Budget alert | Google Cloud billing budgets | A US$5 monthly budget that emails the owner | Person step |
 | Built for libvips | The admin uploads a HEIC photo on the live site | The photo shows on the profile | Live check |
-| Start clean, Sign-ups off, Live sign-in addresses | Before real entries: live database and Supabase users; a sign-up attempt through Supabase's public API | No people, relatives, photos or users except the admin; the sign-up is refused | Supabase dashboard; live check |
-| Gmail sender, Email templates, Real invitation on a phone | The admin invites one real relative | The email comes from the family Gmail address with the invitation template; on the relative's phone the link opens the sign-in link page and lands on their profile | Person step |
-| E01-REQ-01 at deployment | A sign-in request from an address that is not the admin's, before any invitation | The same "check your email" reply; no email | Live check |
+| Relatives told, Relative signs in again | A relative from the Railway period opens the new address on a phone | They sign in by emailed link and land on their own profile | Person step |
+| E01-REQ-01 at deployment | A sign-in request from an address that was never invited | The same "check your email" reply; no email | Live check |
 | Nightly copy, Encrypted before upload, Bucket and region | Morning after the first nightly run | One new copy in the `us-central1` Standard bucket; its files cannot be read without the `age` private key | `gcloud storage ls`; trying to open a file |
 | Thirty copies | The bucket's lifecycle settings | Copies older than 30 days are deleted | `gcloud storage buckets describe` |
 | Failure email | Run the backup job once with a broken setting | The owner gets the alert email | Person step |
@@ -131,30 +133,35 @@ MyGeneology goes live on Google Cloud Run in Singapore, with the real family ent
 | Restore before fill-in links, People restored, Photos restored, Photo opens, Scratch copy deleted | The owner restores last night's copy on a laptop | People and photo counts match that run's log; one photo opens; then the decrypted files and scratch database are gone | Person step, results in the result file (counts only) |
 | Cold-start measure, Cold opens, INV-4, Always-on fallback | 10 cold opens on a relative's phone, each after Cloud Run shows 0 instances | The 8th-fastest of the 10 `profile_appeared` durations is under 4 s; if not, one web instance is set always on and the 10 opens repeated | Person step, durations read from the events table (ids and durations only) |
 
-Verify: On the live site, after a merge to `main`, the new commit is serving. A real relative invited by Tita Marie gets the email from the family Gmail address, signs in on a phone and lands on their own profile. Of 10 cold opens on that phone, 8 appear within 4 s. Next morning the bucket holds an encrypted copy, which restores on the owner's laptop with matching counts and is then deleted.
+Verify: On the Cloud Run address, after a merge to `main`, the new commit is serving. A relative who joined during the Railway period signs in on a phone and lands on their own profile, with every person and photo still there. Of 10 cold opens on that phone, 8 appear within 4 s. Next morning the bucket holds an encrypted copy, which restores on the owner's laptop with matching counts and is then deleted. The Railway project no longer exists.
 
 ## References
 
 - parent — _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/epic-family-record.md, sections Invariants (INV-2, INV-4), OKRs (OKR-5), Done when, Notes (2026-12-24 split)
 - architecture — _bmad-output/initiative-mygeneology-v1/arch-spine-mygeneology-v1/arch-spine-mygeneology-v1.md, AD-2, AD-7, AD-11, AD-12, AD-14; Consistency conventions (Secrets, Secret storage, Logs); Structural seed and operations; Explicitly deferred decisions
 - architecture — _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/arch-epic-family-record/arch-epic-family-record.md, AD-15, AD-16, AD-21
-- story — _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/tickets/story-peter-is-invited-and-sees-his-family-safely.md, Notes (Person step)
+- decision-record — _bmad-output/initiative-mygeneology-v1/decision-record-railway-trial/decision-record-railway-trial.md, sections Consequences (follow-up at the move), Confirmation
+- story — _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/tickets/story-the-first-relatives-use-the-record-on-railway.md (the live Supabase project, the backup key)
 - story — _bmad-output/initiative-mygeneology-v1/tickets/epic-family-record/tickets/story-is-the-family-using-it.md (the Activity page's load time)
 
 ## Notes
 
 - Risk is high: a broken backup can lose the family record, and a misconfigured deploy can expose it. The user decides.
-- High-risk check beyond the criteria: before the first real person is entered, run the Playwright privacy tests from story 1.3 against the live site using invented people, then clear them (Decision — Start clean).
-- Person steps, in order: Google Cloud project with billing in `asia-southeast1` and the budget alert; workload identity federation for this repository's `main`; the five Secret Manager secrets (database URL, Supabase secret key, admin email, family name, admin name; within the 6 free versions); the `age` key pair; the alert's email channel; the first deploy, which gives the live web address; the live Supabase project (clear, Data API off, RLS, photo bucket, sign-ups off, site URL and redirect address, Gmail sender, templates); the real invitation on a phone; the restore test; the cold-start measure.
+- Unknown: Has the family given the full go signal to move to Google Cloud, which needs a billing account with a card?
+- High-risk check beyond the criteria: make and restore one manual backup just before the first Cloud Run deploy, because that deploy runs migrations on the real record.
+- Never run the Playwright suite against the live project: it deletes people and the admin.
+- Pull request #24 holds the code and stays open until the go signal. Before it merges, its branch needs: the "Start clean" step and its `truncate` taken out of `docs/go-live.md`; the move steps above added; the result file's `ticket` set to `7` instead of `20`, so the board reads it; and its proof rows matched to these requirements.
+- Person steps, in order: Google Cloud project with billing in `asia-southeast1` and the budget alert; workload identity federation for this repository's `main`; the five Secret Manager secrets (database URL, Supabase secret key, admin email, family name, admin name; within the 6 free versions); the alert's email channel; the manual backup and restore; the first deploy, which gives the Cloud Run web address; the Supabase site URL and redirect address; a relative's sign-in on a phone; telling relatives; the replaced credentials; deleting the Railway project; the restore test; the cold-start measure.
 - The restore test handles real family data on the owner's laptop; nothing from it goes into the repository, an issue or the result file beyond counts.
 - The repository is public, so the deploy workflow file is public too; only its runs on `main` can reach Google Cloud. The family and admin names are real, so they live only in Secret Manager, never in the workflow file.
-- CI cancels an older run on `main` when a newer one starts; the deploy job sits inside that same run, so a cancelled run deploys nothing.
+- CI runs on `main` queue instead of cancelling each other, so a deploy never stops halfway (pull request #24).
 - Verification mechanics (Sofia, 2026-12-24): the failed-migration check runs on the local stack plus a read of the deploy job's step order, instead of a second Google Cloud or Supabase project.
-- Decision: 2026-12-24 — (owner) The live site reuses story 1.3's Singapore Supabase project, cleared of test data.
-- Decision: 2026-12-24 — (owner) Story 1.3's person step (Gmail sender, templates, sign-ups off, a real invitation on a phone) was not done and is folded into this story.
+- Decision: 2026-12-24 — (owner; now done in 1.8) The live site reuses story 1.3's Singapore Supabase project, cleared of test data.
+- Decision: 2026-12-24 — (owner; moved to 1.8 on 2026-12-31) Story 1.3's person step (Gmail sender, templates, sign-ups off, a real invitation on a phone) was not done and is folded into this story.
 - Decision: 2026-12-24 — (owner) GitHub Actions deploys both services on every merge to `main` that passes CI.
-- Decision: 2026-12-24 — (owner) The real family is entered from day one; no invented data stays on the live site.
+- Decision: 2026-12-24 — (owner; met in 1.8) The real family is entered from day one; no invented data stays on the live site.
 - Decision: 2026-12-24 — (owner, confirmed) The nightly backup runs at 02:00 Philippine time.
 - Decision: 2026-12-24 — (owner, confirmed) The cold-start measure is 10 profile opens on a relative's phone over mobile data, each after Cloud Run shows both services at 0 instances, read from those 10 durations rather than the month's figure. A relative's phone is used because the owner's own opens don't count (story 1.5's decision).
 - Decision: 2026-12-24 — (owner, confirmed) Both services cap at 2 instances, so a burst of traffic stays within the free allowance (AD-14).
 - Decision: 2026-12-24 — (owner, confirmed) A Google Cloud budget alert emails the owner at US$5 a month, to catch costs above the free allowance early.
+- Decision: 2026-12-31 — (owner) The site runs on Railway first, for a few real people; this story waits for the go signal (Railway decision record).

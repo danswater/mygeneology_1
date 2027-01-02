@@ -65,3 +65,4 @@ Read three months after the first fill-in link goes out.
 
 - Decision: 2026-12-17 — The form has three required fields: name, parents and birth year.
 - Decision: 2026-12-17 — This epic owns the counter-metric: the share of submitted answers the admin rejects or corrects stays at or below 20%.
+- Decision: 2026-12-31 — (owner, Railway decision record) No fill-in link goes out while the site runs on Railway. The story that sends the first link waits on 1.7, "The family record goes live".
